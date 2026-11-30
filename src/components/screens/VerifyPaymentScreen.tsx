@@ -482,7 +482,13 @@ export default function VerifyPaymentScreen({
     result &&
       !isSubscriptionExpired &&
       !isReceiptTooOld &&
-      /wrong receiver|receiver account mismatch|receiver mismatch|not to your registered/i.test(result.message || "")
+      (result.status === "ACCOUNT_NOT_REGISTERED" ||
+        result.status === "WRONG_RECEIVER" ||
+        result.code === "ACCOUNT_NOT_REGISTERED" ||
+        result.code === "WRONG_RECEIVER" ||
+        /not registered|account not registered|wrong receiver|receiver account mismatch|receiver mismatch|not to your registered/i.test(
+          result.message || ""
+        ))
   );
 
   const isPendingUpstream = Boolean(
@@ -1046,7 +1052,7 @@ export default function VerifyPaymentScreen({
                     : result.status === "AMOUNT_MISMATCH"
                     ? "Amount Mismatch"
                     : isWrongReceiver
-                    ? "Wrong Receiver — Not Accepted"
+                    ? "Account not registered — አካውንት አልተመዘገበም"
                     : "Verification Failed"}
                 </h3>
                 <p className="text-muted text-xs" style={{ marginTop: "2px", whiteSpace: "pre-line" }}>
