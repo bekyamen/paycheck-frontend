@@ -378,9 +378,10 @@ a {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  z-index: 50;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 1050;
   animation: fadeIn var(--transition-fast);
 }
 
@@ -389,13 +390,16 @@ a {
   bottom: 0;
   left: 0;
   right: 0;
+  max-height: 90dvh;
+  overflow-y: auto;
   background: var(--tg-theme-secondary-bg-color);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   padding: var(--spacing-lg);
   padding-bottom: calc(var(--spacing-xl) + env(safe-area-inset-bottom, 0px));
-  z-index: 51;
+  z-index: 1051;
   animation: slideUp var(--transition-slow);
-  box-shadow: 0 -8px 48px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 -8px 48px rgba(0, 0, 0, 0.55);
 }
 
 .sheet-handle {
@@ -413,7 +417,7 @@ a {
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 100;
+  z-index: 1200;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);

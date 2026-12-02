@@ -426,6 +426,7 @@ export default function CashiersScreen({ user, showToast }: CashiersScreenProps)
           message={`Are you sure you want to remove ${modal.cashier.fullName}? They will no longer be able to log in.`}
           confirmLabel="Remove Cashier"
           cancelLabel="Cancel"
+          danger
           onConfirm={handleDeleteConfirm}
           onCancel={() => setModal(null)}
         />

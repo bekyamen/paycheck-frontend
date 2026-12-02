@@ -415,6 +415,7 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
           message={`Are you sure you want to delete ${modal.account.bankName} account (${modal.account.accountNumber})? This cannot be undone.`}
           confirmLabel="Delete Account"
           cancelLabel="Keep Account"
+          danger
           onConfirm={handleDeleteConfirm}
           onCancel={() => setModal(null)}
         />
