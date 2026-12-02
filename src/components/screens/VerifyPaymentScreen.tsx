@@ -18,7 +18,7 @@ import { compressReceiptImage } from "@/lib/imageCompressor";
 import { detectQrInReceiptFile } from "@/lib/qrClientDetector";
 import { haptic } from "@/lib/telegram";
 import LiveReceiptScanner from "@/components/ui/LiveReceiptScanner";
-import { TelebirrLogo, CbeLogo, AwashLogo, BankLogo } from "@/components/ui/BankLogos";
+import { BankLogo } from "@/components/ui/BankLogos";
 import {
   formatGregorianDateTime,
   formatEthiopianDateTime,
@@ -119,7 +119,7 @@ export default function VerifyPaymentScreen({
   const [stagedFile, setStagedFile] = useState<File | null>(null);
   const [stagedPreviewUrl, setStagedPreviewUrl] = useState<string | null>(null);
   const [stagedCaption, setStagedCaption] = useState<string>("");
-  const [stagedProvider, setStagedProvider] = useState<"CBE" | "TELEBIRR" | undefined>(undefined);
+  const [stagedProvider, setStagedProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | undefined>(undefined);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const stagedPreviewUrlRef = useRef<string | null>(null);
   const qrScanTokenRef = useRef<number>(0);
@@ -137,7 +137,8 @@ export default function VerifyPaymentScreen({
   }, []);
 
   // Reference / SMS form state
-  const [provider, setProvider] = useState<"CBE" | "TELEBIRR" | "AWASH">("CBE");
+  const [provider, setProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | "">("");
+  const [providerError, setProviderError] = useState("");
   const [txnReference, setTxnReference] = useState("");
   const [amount, setAmount] = useState("");
   const [smsText, setSmsText] = useState("");
@@ -345,6 +346,8 @@ export default function VerifyPaymentScreen({
           setStagedProvider("TELEBIRR");
         } else if (scan.kind === "CBE") {
           setStagedProvider("CBE");
+        } else if (scan.kind === "AWASH") {
+          setStagedProvider("AWASH");
         } else {
           setStagedProvider(undefined);
         }
@@ -395,6 +398,12 @@ export default function VerifyPaymentScreen({
 
   async function handleVerifyManual(e: React.FormEvent) {
     e.preventDefault();
+    if (!provider) {
+      setProviderError("Please select a provider");
+      showToast("Please select a provider", "error");
+      return;
+    }
+    setProviderError("");
     if (!txnReference.trim()) {
       showToast(
         provider === "AWASH"
@@ -910,44 +919,30 @@ export default function VerifyPaymentScreen({
           {refSubMode === "manual" ? (
             <form onSubmit={handleVerifyManual} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               <div className="form-group">
-                <label className="form-label">Bank / Provider</label>
-                <div className="cf-vp-prov-row" style={{ flexWrap: "wrap" }}>
-                  {(["CBE", "TELEBIRR", "AWASH"] as const).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      className={`cf-vp-prov-btn ${provider === p ? "active" : ""}`}
-                      onClick={() => {
-                        haptic("selection");
-                        setProvider(p);
-                      }}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: "6px",
-                        minWidth: "95px",
-                      }}
-                    >
-                      {p === "CBE" ? (
-                        <>
-                          <CbeLogo size={18} />
-                          <span>CBE</span>
-                        </>
-                      ) : p === "AWASH" ? (
-                        <>
-                          <AwashLogo size={18} />
-                          <span>Awash (Beta)</span>
-                        </>
-                      ) : (
-                        <>
-                          <TelebirrLogo size={18} />
-                          <span>Telebirr</span>
-                        </>
-                      )}
-                    </button>
-                  ))}
-                </div>
+                <label className="form-label" htmlFor="manual-provider">
+                  Bank / Provider
+                </label>
+                <select
+                  id="manual-provider"
+                  className={`form-input form-select ${providerError ? "error" : ""}`}
+                  value={provider}
+                  onChange={(e) => {
+                    haptic("selection");
+                    setProvider(e.target.value as "CBE" | "TELEBIRR" | "AWASH" | "");
+                    setProviderError("");
+                  }}
+                  disabled={loading}
+                >
+                  <option value="">Please select a provider</option>
+                  <option value="CBE">Commercial Bank of Ethiopia (CBE)</option>
+                  <option value="TELEBIRR">Telebirr</option>
+                  <option value="AWASH">Awash Bank (Beta)</option>
+                </select>
+                {providerError && (
+                  <span style={{ color: "#ff453a", fontSize: "12px", fontWeight: 600, marginTop: "4px", display: "block" }}>
+                    {providerError}
+                  </span>
+                )}
               </div>
 
               <div className="form-group">
@@ -963,7 +958,9 @@ export default function VerifyPaymentScreen({
                       ? "e.g. FT26286ZF0XC"
                       : provider === "AWASH"
                       ? "https://awashpay.awashbank.com:8225/-2KG6Z..."
-                      : "e.g. DA83..."
+                      : provider === "TELEBIRR"
+                      ? "e.g. DA83..."
+                      : "Select a provider first"
                   }
                   value={txnReference}
                   onChange={(e) => setTxnReference(e.target.value)}
@@ -1214,7 +1211,10 @@ export default function VerifyPaymentScreen({
                 color: "#ff9f0a",
               }}
             >
-              ⏱️ <strong>Receipt Expired:</strong> Payments must be verified within 72 hours of completion to prevent reuse of old receipts.
+              ⏱️ <strong>Receipt Expired:</strong>{" "}
+              {result.provider === "AWASH"
+                ? "Awash receipts must be verified within 24 hours of completion to prevent reuse of old receipts."
+                : "Payments must be verified within 72 hours of completion to prevent reuse of old receipts."}
             </div>
           )}
 

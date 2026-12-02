@@ -10,10 +10,10 @@ interface SettingsScreenProps {
   showToast: (msg: string, type?: "success" | "error" | "info") => void;
 }
 
-// Only the two banks requested for this feature
 const BANKS = [
   { value: "CBE", label: "CBE (Commercial Bank of Ethiopia)", icon: "🏦", placeholder: "1000123456789" },
   { value: "TELEBIRR", label: "Telebirr", icon: "📱", placeholder: "0912345678" },
+  { value: "AWASH", label: "Awash Bank (Beta)", icon: "🏦", placeholder: "01320123456500" },
 ];
 
 const bankMeta = (value: string) =>
@@ -78,7 +78,11 @@ function ReceivingAccountItem({ account }: { account: BankAccount }) {
             marginBottom: "2px",
           }}
         >
-          {account.bankName === "TELEBIRR" ? "Telebirr Wallet" : "CBE Account"}
+          {account.bankName === "TELEBIRR"
+            ? "Telebirr Wallet"
+            : account.bankName === "AWASH"
+            ? "Awash Bank Account"
+            : "CBE Account"}
         </p>
         <p
           style={{
@@ -111,7 +115,7 @@ export default function SettingsScreen({ user, showToast }: SettingsScreenProps)
   const [showSheet, setShowSheet] = useState(false);
 
   // Add form state
-  const [bank, setBank] = useState("CBE");
+  const [bank, setBank] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [holderName, setHolderName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -137,7 +141,7 @@ export default function SettingsScreen({ user, showToast }: SettingsScreenProps)
 
   function openSheet() {
     haptic("light");
-    setBank("CBE");
+    setBank("");
     setAccountNumber("");
     setHolderName("");
     setFormError("");
@@ -153,6 +157,10 @@ export default function SettingsScreen({ user, showToast }: SettingsScreenProps)
     setFormError("");
 
     // Validate
+    if (!bank) {
+      setFormError("Please select a provider.");
+      return;
+    }
     if (!accountNumber.trim()) {
       setFormError("Account number is required.");
       return;
@@ -161,8 +169,8 @@ export default function SettingsScreen({ user, showToast }: SettingsScreenProps)
       setFormError("Enter a valid Telebirr phone number (e.g. 0912345678).");
       return;
     }
-    if (bank === "CBE" && accountNumber.trim().length < 10) {
-      setFormError("Enter a valid CBE account number (at least 10 digits).");
+    if ((bank === "CBE" || bank === "AWASH") && accountNumber.trim().length < 10) {
+      setFormError(`Enter a valid ${bank} account number (at least 10 digits).`);
       return;
     }
     if (!holderName.trim()) {
@@ -305,59 +313,30 @@ export default function SettingsScreen({ user, showToast }: SettingsScreenProps)
             </p>
 
             <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              {/* Bank selector */}
+              {/* Bank selector dropdown */}
               <div className="form-group">
                 <label className="form-label" htmlFor="settings-bank">
                   Bank / Wallet
                 </label>
-                <div style={{ display: "flex", gap: "10px" }}>
+                <select
+                  id="settings-bank"
+                  className={`form-input form-select ${formError && !bank ? "error" : ""}`}
+                  value={bank}
+                  onChange={(e) => {
+                    haptic("selection");
+                    setBank(e.target.value);
+                    setAccountNumber("");
+                    setFormError("");
+                  }}
+                  disabled={saving}
+                >
+                  <option value="">Please select a provider</option>
                   {BANKS.map((b) => (
-                    <button
-                      key={b.value}
-                      type="button"
-                      onClick={() => {
-                        haptic("selection");
-                        setBank(b.value);
-                        setAccountNumber("");
-                        setFormError("");
-                      }}
-                      style={{
-                        flex: 1,
-                        padding: "12px 8px",
-                        borderRadius: "var(--radius-md)",
-                        border: `2px solid ${
-                          bank === b.value
-                            ? "var(--tg-theme-button-color)"
-                            : "var(--glass-border)"
-                        }`,
-                        background:
-                          bank === b.value
-                            ? "rgba(10,132,255,0.1)"
-                            : "var(--tg-theme-secondary-bg-color)",
-                        cursor: "pointer",
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        gap: "4px",
-                        transition: "all 150ms ease",
-                      }}
-                    >
-                      {b.value === "CBE" ? <CbeLogo size={24} /> : <TelebirrLogo size={24} />}
-                      <span
-                        style={{
-                          fontSize: "12px",
-                          fontWeight: 700,
-                          color:
-                            bank === b.value
-                              ? "var(--tg-theme-button-color)"
-                              : "var(--tg-theme-text-color)",
-                        }}
-                      >
-                        {b.value}
-                      </span>
-                    </button>
+                    <option key={b.value} value={b.value}>
+                      {b.label}
+                    </option>
                   ))}
-                </div>
+                </select>
               </div>
 
               {/* Account number */}
@@ -370,7 +349,7 @@ export default function SettingsScreen({ user, showToast }: SettingsScreenProps)
                   className={`form-input ${formError && !holderName ? "error" : ""}`}
                   type="text"
                   inputMode="numeric"
-                  placeholder={selectedBankMeta.placeholder}
+                  placeholder={selectedBankMeta.placeholder || "Select a provider first"}
                   value={accountNumber}
                   onChange={(e) => {
                     setFormError("");

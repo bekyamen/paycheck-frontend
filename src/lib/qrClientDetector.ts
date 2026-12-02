@@ -1,5 +1,5 @@
 export interface ClientQrScanResult {
-  kind: "CBE" | "TELEBIRR" | "QR" | "PDF" | "NONE";
+  kind: "CBE" | "TELEBIRR" | "AWASH" | "QR" | "PDF" | "NONE";
   caption: string;
   rawValue: string | null;
 }
@@ -47,6 +47,13 @@ function loadJsQr(): Promise<JsQrFn | null> {
 
 function classifyQrPayload(raw: string): ClientQrScanResult {
   const trimmed = raw.trim();
+  if (/awashpay\.awashbank\.com|awashbank/i.test(trimmed)) {
+    return {
+      kind: "AWASH",
+      caption: "Awash Bank QR detected — link will be verified directly.",
+      rawValue: trimmed,
+    };
+  }
   if (/cbe\.com\.et|apps\.cbe|mbreceipt|\bFT[A-Z0-9]{8,16}\b/i.test(trimmed)) {
     return {
       kind: "CBE",

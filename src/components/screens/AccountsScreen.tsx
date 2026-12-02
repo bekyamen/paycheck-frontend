@@ -40,7 +40,8 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
   const [showAdd, setShowAdd] = useState(false);
 
   // Add account form
-  const [addBank, setAddBank] = useState("CBE");
+  const [addBank, setAddBank] = useState("");
+  const [addBankError, setAddBankError] = useState("");
   const [addNumber, setAddNumber] = useState("");
   const [addHolder, setAddHolder] = useState("");
   const [addLoading, setAddLoading] = useState(false);
@@ -93,6 +94,12 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
+    if (!addBank) {
+      setAddBankError("Please select a provider");
+      showToast("Please select a provider", "error");
+      return;
+    }
+    setAddBankError("");
     if (!addNumber.trim() || !addHolder.trim()) {
       showToast("Please enter both the account number and holder name", "error");
       return;
@@ -107,6 +114,8 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
       });
       haptic("success");
       showToast(res.message || "Receiving account added successfully! ✓", "success");
+      setAddBank("");
+      setAddBankError("");
       setAddNumber("");
       setAddHolder("");
       setShowAdd(false);
@@ -184,6 +193,8 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
             className="btn btn-primary"
             onClick={() => {
               haptic("light");
+              setAddBank("");
+              setAddBankError("");
               setShowAdd(!showAdd);
             }}
             style={{ padding: "8px 14px", fontSize: "13px" }}
@@ -202,40 +213,32 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
             </h3>
 
             <div className="form-group" style={{ marginBottom: "12px" }}>
-              <label className="form-label">Bank or Payment Provider</label>
-              <div style={{ display: "flex", gap: "10px" }}>
+              <label className="form-label" htmlFor="add-account-provider">
+                Bank or Payment Provider
+              </label>
+              <select
+                id="add-account-provider"
+                className={`form-input form-select ${addBankError ? "error" : ""}`}
+                value={addBank}
+                onChange={(e) => {
+                  haptic("selection");
+                  setAddBank(e.target.value);
+                  setAddBankError("");
+                }}
+                disabled={addLoading}
+              >
+                <option value="">Please select a provider</option>
                 {BANKS.map((b) => (
-                  <button
-                    key={b.value}
-                    type="button"
-                    onClick={() => setAddBank(b.value)}
-                    style={{
-                      flex: 1,
-                      padding: "10px",
-                      borderRadius: "var(--radius-sm)",
-                      border: addBank === b.value ? "2px solid var(--tg-theme-button-color, #0a84ff)" : "1px solid var(--glass-border)",
-                      background: addBank === b.value ? "rgba(10, 132, 255, 0.15)" : "transparent",
-                      color: addBank === b.value ? "var(--tg-theme-button-color, #0a84ff)" : "inherit",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      fontSize: "13px",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "8px",
-                    }}
-                  >
-                    {b.value === "CBE" ? (
-                      <CbeLogo size={18} />
-                    ) : b.value === "AWASH" ? (
-                      <AwashLogo size={18} />
-                    ) : (
-                      <TelebirrLogo size={18} />
-                    )}
-                    <span>{b.value === "AWASH" ? "AWASH (Beta)" : b.value}</span>
-                  </button>
+                  <option key={b.value} value={b.value}>
+                    {b.label}
+                  </option>
                 ))}
-              </div>
+              </select>
+              {addBankError && (
+                <span style={{ color: "#ff453a", fontSize: "12px", fontWeight: 600, marginTop: "4px", display: "block" }}>
+                  {addBankError}
+                </span>
+              )}
             </div>
 
             <div className="form-group" style={{ marginBottom: "12px" }}>
@@ -244,7 +247,9 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
                   ? "13-Digit Account Number"
                   : addBank === "AWASH"
                   ? "Awash Account Number (10–16 digits)"
-                  : "Telebirr Mobile Phone Number"}
+                  : addBank === "TELEBIRR"
+                  ? "Telebirr Mobile Phone Number"
+                  : "Account Number / Phone Number"}
               </label>
               <input
                 id="add-account-number"
@@ -255,7 +260,9 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
                     ? "1000123456789"
                     : addBank === "AWASH"
                     ? "01320123456500"
-                    : "0912345678"
+                    : addBank === "TELEBIRR"
+                    ? "0912345678"
+                    : "Select a provider first"
                 }
                 value={addNumber}
                 onChange={(e) => setAddNumber(e.target.value)}
