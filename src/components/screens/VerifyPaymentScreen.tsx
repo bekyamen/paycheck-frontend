@@ -18,7 +18,7 @@ import { compressReceiptImage } from "@/lib/imageCompressor";
 import { detectQrInReceiptFile } from "@/lib/qrClientDetector";
 import { haptic } from "@/lib/telegram";
 import LiveReceiptScanner from "@/components/ui/LiveReceiptScanner";
-import { TelebirrLogo, CbeLogo, BankLogo } from "@/components/ui/BankLogos";
+import { TelebirrLogo, CbeLogo, AwashLogo, BankLogo } from "@/components/ui/BankLogos";
 import {
   formatGregorianDateTime,
   formatEthiopianDateTime,
@@ -137,7 +137,7 @@ export default function VerifyPaymentScreen({
   }, []);
 
   // Reference / SMS form state
-  const [provider, setProvider] = useState<"CBE" | "TELEBIRR">("CBE");
+  const [provider, setProvider] = useState<"CBE" | "TELEBIRR" | "AWASH">("CBE");
   const [txnReference, setTxnReference] = useState("");
   const [amount, setAmount] = useState("");
   const [smsText, setSmsText] = useState("");
@@ -396,12 +396,21 @@ export default function VerifyPaymentScreen({
   async function handleVerifyManual(e: React.FormEvent) {
     e.preventDefault();
     if (!txnReference.trim()) {
-      showToast("Please enter a transaction reference (e.g. FT...)", "error");
+      showToast(
+        provider === "AWASH"
+          ? "Please paste the Awash Bank receipt link (https://awashpay.awashbank.com:8225/...)"
+          : "Please enter a transaction reference (e.g. FT...)",
+        "error"
+      );
       return;
     }
-    const numAmount = parseFloat(amount);
-    if (isNaN(numAmount) || numAmount <= 0) {
+    const rawNum = amount.trim() ? parseFloat(amount) : undefined;
+    if (provider !== "AWASH" && (rawNum === undefined || isNaN(rawNum) || rawNum <= 0)) {
       showToast("Please enter a valid payment amount", "error");
+      return;
+    }
+    if (provider === "AWASH" && rawNum !== undefined && (isNaN(rawNum) || rawNum <= 0)) {
+      showToast("Expected amount must be a positive number", "error");
       return;
     }
 
@@ -411,7 +420,11 @@ export default function VerifyPaymentScreen({
       const res = await verifyManual({
         provider,
         txnReference: txnReference.trim(),
-        amount: numAmount,
+        ...(rawNum !== undefined && !isNaN(rawNum)
+          ? provider === "AWASH"
+            ? { expectedAmount: rawNum }
+            : { amount: rawNum }
+          : {}),
       });
       setResult(res);
       handleResultHaptic(res.status);
@@ -498,10 +511,19 @@ export default function VerifyPaymentScreen({
         ))
   );
 
+  const isNeedsReview = Boolean(
+    result && (result.status === "NEEDS_REVIEW" || result.awashResult === "NEEDS_REVIEW")
+  );
+
+  const isUnverifiable = Boolean(
+    result && (result.code === "UNVERIFIABLE" || result.awashResult === "UNVERIFIABLE")
+  );
+
   const isPendingUpstream = Boolean(
     result &&
       !isSubscriptionExpired &&
       !isReceiptTooOld &&
+      !isNeedsReview &&
       (result.status === "FAILED_UPSTREAM" || result.status === "PENDING")
   );
 
@@ -511,6 +533,8 @@ export default function VerifyPaymentScreen({
       !isReceiptTooOld &&
       !isWrongReceiver &&
       !isPendingUpstream &&
+      !isNeedsReview &&
+      !isUnverifiable &&
       (result.status === "INVALID_RECEIPT" ||
         result.status === "INVALID" ||
         result.status === "REJECTED" ||
@@ -525,6 +549,7 @@ export default function VerifyPaymentScreen({
   const providerColors: Record<string, string> = {
     TELEBIRR: "#00a6fb",
     CBE: "#f59e0b",
+    AWASH: "#22c55e",
     BOA: "#a855f7",
   };
   const providerEntries = Object.entries(byProvider).filter(([, v]) => Number(v?.amount || 0) > 0);
@@ -886,8 +911,8 @@ export default function VerifyPaymentScreen({
             <form onSubmit={handleVerifyManual} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               <div className="form-group">
                 <label className="form-label">Bank / Provider</label>
-                <div className="cf-vp-prov-row">
-                  {(["CBE", "TELEBIRR"] as const).map((p) => (
+                <div className="cf-vp-prov-row" style={{ flexWrap: "wrap" }}>
+                  {(["CBE", "TELEBIRR", "AWASH"] as const).map((p) => (
                     <button
                       key={p}
                       type="button"
@@ -900,13 +925,19 @@ export default function VerifyPaymentScreen({
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        gap: "8px",
+                        gap: "6px",
+                        minWidth: "95px",
                       }}
                     >
                       {p === "CBE" ? (
                         <>
                           <CbeLogo size={18} />
-                          <span>CBE Bank</span>
+                          <span>CBE</span>
+                        </>
+                      ) : p === "AWASH" ? (
+                        <>
+                          <AwashLogo size={18} />
+                          <span>Awash (Beta)</span>
                         </>
                       ) : (
                         <>
@@ -921,13 +952,19 @@ export default function VerifyPaymentScreen({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="txn-ref">
-                  Transaction Reference
+                  {provider === "AWASH" ? "Awash Receipt Link (HTTPS)" : "Transaction Reference"}
                 </label>
                 <input
                   id="txn-ref"
                   className="form-input"
                   type="text"
-                  placeholder={provider === "CBE" ? "e.g. FT26286ZF0XC" : "e.g. DA83..."}
+                  placeholder={
+                    provider === "CBE"
+                      ? "e.g. FT26286ZF0XC"
+                      : provider === "AWASH"
+                      ? "https://awashpay.awashbank.com:8225/-2KG6Z..."
+                      : "e.g. DA83..."
+                  }
                   value={txnReference}
                   onChange={(e) => setTxnReference(e.target.value)}
                   disabled={loading}
@@ -936,7 +973,7 @@ export default function VerifyPaymentScreen({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="txn-amount">
-                  Amount (ETB)
+                  {provider === "AWASH" ? "Expected Amount (ETB, Optional)" : "Amount (ETB)"}
                 </label>
                 <input
                   id="txn-amount"
@@ -964,7 +1001,7 @@ export default function VerifyPaymentScreen({
                   id="sms-raw-input"
                   className="form-input"
                   rows={3}
-                  placeholder="Paste full Telebirr / CBE confirmation SMS or https:// receipt link..."
+                  placeholder="Paste full Telebirr / CBE confirmation SMS or Awash / CBE / Telebirr https:// receipt link..."
                   value={smsText}
                   onChange={(e) => setSmsText(e.target.value)}
                   disabled={loading}
@@ -1008,7 +1045,7 @@ export default function VerifyPaymentScreen({
                 ? "2px solid #30d158"
                 : result.status === "FLAGGED_DUPLICATE"
                 ? "2px solid #ff453a"
-                : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired
+                : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isNeedsReview
                 ? "2px solid #ff9f0a"
                 : "2px solid #ff453a",
             background:
@@ -1016,7 +1053,7 @@ export default function VerifyPaymentScreen({
                 ? "rgba(48, 209, 88, 0.12)"
                 : result.status === "FLAGGED_DUPLICATE"
                 ? "rgba(255, 69, 58, 0.12)"
-                : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired
+                : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isNeedsReview
                 ? "rgba(255, 159, 10, 0.14)"
                 : "rgba(255, 69, 58, 0.12)",
           }}
@@ -1031,18 +1068,18 @@ export default function VerifyPaymentScreen({
                   background:
                     result.status === "VERIFIED"
                       ? "#30d158"
-                      : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isReceiptTooOld
+                      : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isReceiptTooOld || isNeedsReview
                       ? "#ff9f0a"
                       : "#ff453a",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   fontSize: "20px",
-                  color: result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isReceiptTooOld ? "#000" : "#fff",
+                  color: result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isReceiptTooOld || isNeedsReview ? "#000" : "#fff",
                   flexShrink: 0,
                 }}
               >
-                {result.status === "VERIFIED" ? "✓" : isSubscriptionExpired ? "💳" : isReceiptTooOld ? "⏱️" : isPendingUpstream ? "⏳" : result.status === "AMOUNT_MISMATCH" || isWrongReceiver ? "!" : "✕"}
+                {result.status === "VERIFIED" ? "✓" : isSubscriptionExpired ? "💳" : isReceiptTooOld ? "⏱️" : isPendingUpstream ? "⏳" : isUnverifiable ? "?" : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isNeedsReview ? "!" : "✕"}
               </div>
               <div style={{ minWidth: 0 }}>
                 <h3 style={{ fontSize: "17px", fontWeight: 800 }}>
@@ -1054,12 +1091,18 @@ export default function VerifyPaymentScreen({
                     ? "Limit Reached / ገደብ አልቋል"
                     : isSubscriptionExpired
                     ? "Telebirr Service Paused"
+                    : isNeedsReview
+                    ? "Needs Review / ክለሳ ያስፈልጋል"
+                    : isUnverifiable
+                    ? "Unverifiable / ማንበብ አልተቻለም"
                     : isReceiptTooOld
                     ? "Receipt Expired / ጊዜው አልፏል"
                     : isPendingUpstream
                     ? "Pending Verification — Retry"
                     : result.status === "AMOUNT_MISMATCH"
-                    ? "Amount Mismatch"
+                    ? result.awashResult === "UNDERPAID"
+                      ? "Underpaid / ያልተሟላ ክፍያ"
+                      : "Amount Mismatch"
                     : isWrongReceiver
                     ? "Account not registered — አካውንት አልተመዘገበም"
                     : "Verification Failed"}
@@ -1073,10 +1116,14 @@ export default function VerifyPaymentScreen({
                     ? result.message || "Verification limit reached. Upgrade or buy a top-up pack."
                     : isSubscriptionExpired
                     ? result.message || "Telebirr verification subscription/credits have finished. Please renew your Telebirr verification plan or contact support."
+                    : isNeedsReview
+                    ? result.message || "Receiver account matched, but name did not match. No credit deducted."
+                    : isUnverifiable
+                    ? result.message || "Receipt page could not be parsed right now. No credit deducted."
                     : isReceiptTooOld
-                    ? result.message || "This receipt is older than allowed limit (72 hours). Please request a recent receipt."
+                    ? result.message || "This receipt is older than allowed limit. Please request a recent receipt."
                     : isPendingUpstream
-                    ? result.message || "Could not reach Ethio Telecom right now. Saved as pending — please retry shortly."
+                    ? result.message || "Could not reach the bank right now. Saved as pending — no credit deducted."
                     : result.status === "AMOUNT_MISMATCH"
                     ? result.message || "Amount on receipt does not match expected payment."
                     : result.message || "Could not confirm payment."}
@@ -1243,35 +1290,53 @@ export default function VerifyPaymentScreen({
                 </div>
               </div>
 
-              {/* Party / Recipient Row */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <span style={{ fontSize: "17px" }}>👥</span>
-                  <strong style={{ fontSize: "14px" }}>
-                    {(() => {
-                      const candidate =
-                        result.to_name ||
-                        (result.raw as any)?.to_name ||
-                        result.receiverName ||
-                        result.receiverParty ||
-                        (result.raw as any)?.pdf_link_data?.to_name ||
-                        (result.raw as any)?.link_receipt_data?.credited_party_name ||
-                        result.accountHolderName;
-                      if (candidate && typeof candidate === "string" && candidate.trim()) {
-                        return candidate.trim();
-                      }
-                      if (
-                        result.receivingAccount &&
-                        !/[*]/.test(result.receivingAccount) &&
-                        isNaN(Number(result.receivingAccount))
-                      ) {
-                        return result.receivingAccount;
-                      }
-                      return result.payerName || "SADA";
-                    })()}
-                  </strong>
+              {/* Party / Sender & Masked Receiver Rows */}
+              {String(result.provider || "").toUpperCase() === "AWASH" ? (
+                <>
+                  {result.payerName && (
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "13px" }}>
+                      <span className="text-muted">Sender / ላኪ:</span>
+                      <strong>{result.payerName}</strong>
+                    </div>
+                  )}
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "13px" }}>
+                    <span className="text-muted">Receiver / ተቀባይ:</span>
+                    <strong>
+                      {result.receivingAccount || "—"}
+                      {result.receiverName ? ` (${result.receiverName})` : ""}
+                    </strong>
+                  </div>
+                </>
+              ) : (
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ fontSize: "17px" }}>👥</span>
+                    <strong style={{ fontSize: "14px" }}>
+                      {(() => {
+                        const candidate =
+                          result.to_name ||
+                          (result.raw as any)?.to_name ||
+                          result.receiverName ||
+                          result.receiverParty ||
+                          (result.raw as any)?.pdf_link_data?.to_name ||
+                          (result.raw as any)?.link_receipt_data?.credited_party_name ||
+                          result.accountHolderName;
+                        if (candidate && typeof candidate === "string" && candidate.trim()) {
+                          return candidate.trim();
+                        }
+                        if (
+                          result.receivingAccount &&
+                          !/[*]/.test(result.receivingAccount) &&
+                          isNaN(Number(result.receivingAccount))
+                        ) {
+                          return result.receivingAccount;
+                        }
+                        return result.payerName || "SADA";
+                      })()}
+                    </strong>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Date & Ethiopian Calendar & Relative Time Rows */}
               {(() => {
@@ -1325,14 +1390,20 @@ export default function VerifyPaymentScreen({
               )}
               {result.payerName && (
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span className="text-muted">Payer:</span>
+                  <span className="text-muted">Sender / ላኪ:</span>
                   <span>{result.payerName}</span>
                 </div>
               )}
               {result.receivingAccount && (
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span className="text-muted">Paid To:</span>
+                  <span className="text-muted">Receiver / ተቀባይ:</span>
                   <span>{result.receivingAccount}</span>
+                </div>
+              )}
+              {result.shortfall !== undefined && result.shortfall > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", color: "#fbbf24" }}>
+                  <span>Shortfall / የጎደለ:</span>
+                  <strong>{Number(result.shortfall).toFixed(2)} ETB</strong>
                 </div>
               )}
               {result.provider && (

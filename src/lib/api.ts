@@ -202,6 +202,7 @@ export interface AccountsResponse {
   grouped: {
     CBE?: BankAccount[];
     TELEBIRR?: BankAccount[];
+    AWASH?: BankAccount[];
     [key: string]: BankAccount[] | undefined;
   };
 }
@@ -210,7 +211,7 @@ export async function getAccounts(): Promise<AccountsResponse> {
   const data = await request<AccountsResponse>("GET", "/api/settings/accounts");
   return {
     accounts: Array.isArray(data?.accounts) ? data.accounts : [],
-    grouped: data?.grouped || { CBE: [], TELEBIRR: [] },
+    grouped: data?.grouped || { CBE: [], TELEBIRR: [], AWASH: [] },
   };
 }
 
@@ -282,8 +283,11 @@ export async function deleteCashier(id: string): Promise<{ message: string; ok: 
 // ── Payment Verification ──────────────────────────────────────────────────────
 export interface VerificationResult {
   id?: string;
-  status: "VERIFIED" | "FLAGGED_DUPLICATE" | "AMOUNT_MISMATCH" | "INVALID" | "INVALID_RECEIPT" | "FAILED_UPSTREAM" | string;
+  status: "VERIFIED" | "FLAGGED_DUPLICATE" | "AMOUNT_MISMATCH" | "INVALID" | "INVALID_RECEIPT" | "FAILED_UPSTREAM" | "NEEDS_REVIEW" | string;
   code?: string;
+  awashResult?: string;
+  mismatchReason?: string;
+  shortfall?: number;
   provider?: string;
   txnReference?: string;
   reference?: string;
@@ -293,10 +297,12 @@ export interface VerificationResult {
   expectedAmount?: number | string;
   payerName?: string;
   payerPhone?: string;
+  senderAccount?: string;
   receiverName?: string;
   receiverParty?: string;
   accountHolderName?: string;
   receivingAccount?: string;
+  transactionType?: string;
   transactionDate?: string;
   verifiedAt?: string;
   message?: string;
@@ -306,7 +312,7 @@ export interface VerificationResult {
 export function verifyManual(payload: {
   provider: string;
   txnReference: string;
-  amount: number;
+  amount?: number;
   expectedAmount?: number;
   payerPhone?: string;
 }): Promise<VerificationResult> {

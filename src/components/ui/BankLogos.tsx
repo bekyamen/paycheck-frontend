@@ -106,6 +106,45 @@ export function TelebirrLogo({ size = 24, className, style, badge = false }: Log
 }
 
 /**
+ * Awash Bank Brand Emblem
+ */
+export function AwashLogo({ size = 24, className, style, badge = false }: LogoProps) {
+  const dim = typeof size === "number" ? `${size}px` : size;
+  const svg = (
+    <svg
+      width={dim}
+      height={dim}
+      viewBox="0 0 32 32"
+      fill="none"
+      className={className}
+      style={{ display: "inline-block", verticalAlign: "middle", flexShrink: 0, ...style }}
+      aria-label="Awash Bank"
+    >
+      <rect x="2" y="2" width="28" height="28" rx="8" fill="#1e3a8a" stroke="#f59e0b" strokeWidth="2" />
+      <path d="M16 7L8.5 24H12.2L13.7 20.2H18.3L19.8 24H23.5L16 7ZM14.8 17.2L16 13.8L17.2 17.2H14.8Z" fill="#fbbf24" />
+    </svg>
+  );
+
+  if (badge) {
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "rgba(255, 255, 255, 0.08)",
+          borderRadius: "8px",
+          padding: "3px",
+        }}
+      >
+        {svg}
+      </span>
+    );
+  }
+  return svg;
+}
+
+/**
  * Universal Bank Logo switcher component
  */
 export function BankLogo({
@@ -127,6 +166,9 @@ export function BankLogo({
   }
   if (upper === "CBE" || upper === "CBE_BIRR" || upper === "CBEBIRR") {
     return <CbeLogo size={size} className={className} style={style} badge={badge} />;
+  }
+  if (upper === "AWASH" || upper === "AWASH BANK") {
+    return <AwashLogo size={size} className={className} style={style} badge={badge} />;
   }
 
   // Fallback generic bank icon

@@ -10,7 +10,7 @@ import {
   toggleAccount,
 } from "@/lib/api";
 import { haptic } from "@/lib/telegram";
-import { CbeLogo, TelebirrLogo, BankLogo } from "@/components/ui/BankLogos";
+import { CbeLogo, TelebirrLogo, AwashLogo, BankLogo } from "@/components/ui/BankLogos";
 
 interface AccountsScreenProps {
   user: UserProfile;
@@ -20,6 +20,7 @@ interface AccountsScreenProps {
 const BANKS = [
   { value: "CBE", label: "Commercial Bank of Ethiopia (CBE)", icon: "🏦" },
   { value: "TELEBIRR", label: "Telebirr", icon: "📱" },
+  { value: "AWASH", label: "Awash Bank (Beta)", icon: "🏦" },
 ];
 
 type ModalState =
@@ -28,9 +29,10 @@ type ModalState =
   | null;
 
 export default function AccountsScreen({ user, showToast }: AccountsScreenProps) {
-  const [groupedAccounts, setGroupedAccounts] = useState<{ CBE: BankAccount[]; TELEBIRR: BankAccount[]; [k: string]: BankAccount[] }>({
+  const [groupedAccounts, setGroupedAccounts] = useState<{ CBE: BankAccount[]; TELEBIRR: BankAccount[]; AWASH: BankAccount[]; [k: string]: BankAccount[] }>({
     CBE: [],
     TELEBIRR: [],
+    AWASH: [],
   });
   const [allAccounts, setAllAccounts] = useState<BankAccount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,6 +60,7 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
       setGroupedAccounts({
         CBE: data.grouped.CBE || [],
         TELEBIRR: data.grouped.TELEBIRR || [],
+        AWASH: data.grouped.AWASH || [],
       });
     } catch (err: any) {
       showToast(err.message || "Failed to load receiving accounts", "error");
@@ -222,8 +225,14 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
                       gap: "8px",
                     }}
                   >
-                    {b.value === "CBE" ? <CbeLogo size={18} /> : <TelebirrLogo size={18} />}
-                    <span>{b.value}</span>
+                    {b.value === "CBE" ? (
+                      <CbeLogo size={18} />
+                    ) : b.value === "AWASH" ? (
+                      <AwashLogo size={18} />
+                    ) : (
+                      <TelebirrLogo size={18} />
+                    )}
+                    <span>{b.value === "AWASH" ? "AWASH (Beta)" : b.value}</span>
                   </button>
                 ))}
               </div>
@@ -231,13 +240,23 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
 
             <div className="form-group" style={{ marginBottom: "12px" }}>
               <label className="form-label" htmlFor="add-account-number">
-                {addBank === "CBE" ? "13-Digit Account Number" : "Telebirr Mobile Phone Number"}
+                {addBank === "CBE"
+                  ? "13-Digit Account Number"
+                  : addBank === "AWASH"
+                  ? "Awash Account Number (10–16 digits)"
+                  : "Telebirr Mobile Phone Number"}
               </label>
               <input
                 id="add-account-number"
                 className="form-input"
                 type="text"
-                placeholder={addBank === "CBE" ? "1000123456789" : "0912345678"}
+                placeholder={
+                  addBank === "CBE"
+                    ? "1000123456789"
+                    : addBank === "AWASH"
+                    ? "01320123456500"
+                    : "0912345678"
+                }
                 value={addNumber}
                 onChange={(e) => setAddNumber(e.target.value)}
                 disabled={addLoading}
@@ -332,6 +351,50 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                   {groupedAccounts.TELEBIRR?.map((acc) => (
+                    <AccountItemCard
+                      key={acc.id}
+                      account={acc}
+                      onToggle={() => handleToggle(acc)}
+                      onEdit={() => {
+                        setEditHolder(acc.accountHolderName);
+                        setModal({ type: "edit", account: acc });
+                      }}
+                      onDelete={() => setModal({ type: "delete", account: acc })}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* AWASH GROUP (BETA) */}
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+                <AwashLogo size={22} />
+                <h3 style={{ fontSize: "16px", fontWeight: 700 }}>Awash Bank Accounts</h3>
+                <span
+                  className="badge"
+                  style={{
+                    background: "rgba(251, 191, 36, 0.16)",
+                    color: "#fbbf24",
+                    fontSize: "10px",
+                    fontWeight: 700,
+                    padding: "2px 7px",
+                  }}
+                >
+                  Beta
+                </span>
+                <span className="badge" style={{ marginLeft: "auto", fontSize: "11px" }}>
+                  {groupedAccounts.AWASH?.length || 0}
+                </span>
+              </div>
+
+              {groupedAccounts.AWASH?.length === 0 ? (
+                <div className="card" style={{ padding: "16px", textAlign: "center", color: "var(--tg-theme-hint-color)" }}>
+                  No Awash Bank accounts added.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {groupedAccounts.AWASH?.map((acc) => (
                     <AccountItemCard
                       key={acc.id}
                       account={acc}
