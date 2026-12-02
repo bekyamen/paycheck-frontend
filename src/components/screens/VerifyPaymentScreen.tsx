@@ -30,6 +30,7 @@ interface VerifyPaymentScreenProps {
   showToast: (msg: string, type?: "success" | "error" | "info") => void;
   onLogout?: () => void;
   onBack?: () => void;
+  onOpenPlans?: () => void;
   onScannerOpenChange?: (open: boolean) => void;
 }
 
@@ -87,6 +88,7 @@ export default function VerifyPaymentScreen({
   showToast,
   onLogout,
   onBack,
+  onOpenPlans,
   onScannerOpenChange,
 }: VerifyPaymentScreenProps) {
   const [tab, setTab] = useState<VerifyTab>("photo");
@@ -464,8 +466,13 @@ export default function VerifyPaymentScreen({
     }
   }
 
+  const isQuotaExceeded = Boolean(
+    result && (result.status === "QUOTA_EXCEEDED" || result.code === "QUOTA_EXCEEDED")
+  );
+
   const isSubscriptionExpired = Boolean(
     result &&
+      !isQuotaExceeded &&
       (result.code === "SUBSCRIPTION_EXPIRED" ||
         /subscription.*(expired|ended|finished)|credits?.*(expired|finished|exhausted)|payment required|status code 402/i.test(
           result.message || ""
@@ -1043,6 +1050,8 @@ export default function VerifyPaymentScreen({
                     ? "Verified / ተረጋግጧል"
                     : result.status === "FLAGGED_DUPLICATE"
                     ? "Duplicate Payment! / የተደገመ ክፍያ"
+                    : isQuotaExceeded
+                    ? "Limit Reached / ገደብ አልቋል"
                     : isSubscriptionExpired
                     ? "Telebirr Service Paused"
                     : isReceiptTooOld
@@ -1060,6 +1069,8 @@ export default function VerifyPaymentScreen({
                     ? "Legitimate payment received in your designated account."
                     : result.status === "FLAGGED_DUPLICATE"
                     ? result.message || "Warning: This receipt was already verified! Do NOT release goods."
+                    : isQuotaExceeded
+                    ? result.message || "Verification limit reached. Upgrade or buy a top-up pack."
                     : isSubscriptionExpired
                     ? result.message || "Telebirr verification subscription/credits have finished. Please renew your Telebirr verification plan or contact support."
                     : isReceiptTooOld
@@ -1091,6 +1102,21 @@ export default function VerifyPaymentScreen({
               ✕
             </button>
           </div>
+
+          {isQuotaExceeded && onOpenPlans && (
+            <div style={{ margin: "10px 0 12px" }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  haptic("selection");
+                  onOpenPlans();
+                }}
+              >
+                💎 View Plans & Top-Up Packs
+              </button>
+            </div>
+          )}
 
           {isPendingUpstream && String(result.provider || "").toUpperCase() === "TELEBIRR" && (result.txnReference || result.reference) && (
             <div style={{ margin: "10px 0 12px" }}>

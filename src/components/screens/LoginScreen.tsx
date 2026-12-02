@@ -50,7 +50,7 @@ export default function LoginScreen({
     haptic("selection");
 
     try {
-      const initData = tg?.initData || "";
+      const initData = tg?.initData || (process.env.NODE_ENV === "development" ? "dev_bypass" : "");
       const res = await telegramPhoneLogin({
         initData,
       });

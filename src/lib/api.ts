@@ -44,8 +44,13 @@ async function request<T>(
         msg = `${msg}: ${data.details}`;
       }
     }
-    const err = new Error(msg) as Error & { verificationResult?: unknown; statusCode?: number };
+    const err = new Error(msg) as Error & {
+      verificationResult?: unknown;
+      statusCode?: number;
+      data?: Record<string, unknown>;
+    };
     err.statusCode = res.status;
+    err.data = data;
     if (data && typeof data === "object" && "status" in data) {
       err.verificationResult = data;
     }
@@ -561,4 +566,174 @@ export function getVerificationHistory(
     "GET",
     `/api/verify/history?range=${encodeURIComponent(range)}&limit=${encodeURIComponent(String(limit))}&_t=${Date.now()}`
   );
+}
+
+// ── Plans, Usage & Top-Up Billing ─────────────────────────────────────────────
+export interface PublicPlanOption {
+  billingCycleMonths: 1 | 3 | 12;
+  priceEtb: number;
+  verificationsPerMonth: number;
+}
+
+export interface PublicPlan {
+  code: "FREE" | "LITE" | "BASIC" | "BUSINESS";
+  name: string;
+  nameAm: string;
+  monthlyVerifications: number;
+  options: PublicPlanOption[];
+}
+
+export interface PublicTopupPack {
+  code: "PACK_250" | "PACK_500" | "PACK_1000";
+  name: string;
+  nameAm: string;
+  priceEtb: number;
+  verifications: number;
+  expiryMonths: number;
+}
+
+export interface BillingCatalog {
+  plans: PublicPlan[];
+  packs: PublicTopupPack[];
+  expiryMonths: number;
+  rolloverEnabled: boolean;
+  paymentAccounts: Array<{
+    provider: "CBE" | "TELEBIRR";
+    accountNumber: string;
+    accountHolderName: string;
+  }>;
+}
+
+export interface ActivePackSummary {
+  id: string;
+  packCode: string;
+  remainingCredits: number;
+  totalCredits: number;
+  expiresAt: string | null;
+}
+
+export interface QuotaBalanceSummary {
+  organizationId: string;
+  planCode: "FREE" | "LITE" | "BASIC" | "BUSINESS";
+  planName: string;
+  planNameAm: string;
+  billingCycleMonths: number;
+  status: string;
+  monthlyAllowance: number;
+  carriedOver: number;
+  usedInPeriod: number;
+  planRemaining: number;
+  topupRemaining: number;
+  totalRemaining: number;
+  monthlyResetAt: string;
+  periodEnd: string;
+  pendingPlanCode: string | null;
+  pendingBillingCycleMonths: number | null;
+  rolloverEnabled: boolean;
+  activePacks: ActivePackSummary[];
+}
+
+export interface UsageLedgerEntry {
+  id: string;
+  entryType: string;
+  allowanceSource: string;
+  delta: number;
+  balanceAfter: number;
+  provider?: string | null;
+  txnReference?: string | null;
+  verificationResult?: string | null;
+  reason: string;
+  createdAt: string;
+}
+
+export interface BillingPaymentSummary {
+  id: string;
+  kind: string;
+  targetCode: string;
+  billingCycleMonths: number;
+  amountEtb: number;
+  requiredAmountEtb?: number;
+  provider: string;
+  txnReference: string;
+  status: string;
+  rejectionReason?: string | null;
+  purchaseIntentId?: string | null;
+  verifiedAt?: string | null;
+  createdAt: string;
+}
+
+export function getBillingCatalog(): Promise<BillingCatalog> {
+  return request("GET", "/api/billing/catalog");
+}
+
+export function getBillingBalance(): Promise<{
+  balance: QuotaBalanceSummary;
+  recentLedger: UsageLedgerEntry[];
+  recentPayments?: BillingPaymentSummary[];
+}> {
+  return request("GET", `/api/billing/balance?_t=${Date.now()}`);
+}
+
+export function changeBillingPlan(payload: {
+  planCode: "FREE" | "LITE" | "BASIC" | "BUSINESS";
+  billingCycleMonths?: 1 | 3 | 12;
+}): Promise<{
+  ok: boolean;
+  requiresPayment?: boolean;
+  amountEtb?: number;
+  immediate?: boolean;
+  effectiveAt?: string;
+  balance?: QuotaBalanceSummary;
+}> {
+  return request("POST", "/api/billing/change-plan", {
+    ...payload,
+    initData: getTgInitData(),
+  });
+}
+
+export function createBillingPurchaseIntent(payload: {
+  kind: "SUBSCRIPTION" | "TOPUP_PACK";
+  targetCode: string;
+  billingCycleMonths?: 1 | 3 | 12;
+}): Promise<{
+  intent: {
+    id: string;
+    kind: string;
+    targetCode: string;
+    billingCycleMonths: number;
+    requiredAmountEtb: number;
+    paidAmountEtb: number;
+    status: string;
+    createdAt: string;
+  };
+  accounts: Array<{ provider: "CBE" | "TELEBIRR"; accountNumber: string; accountHolderName: string }>;
+}> {
+  return request("POST", "/api/billing/intent", {
+    ...payload,
+    initData: getTgInitData(),
+  });
+}
+
+export function submitBillingPayment(payload: {
+  kind?: "SUBSCRIPTION" | "TOPUP_PACK";
+  targetCode?: string;
+  billingCycleMonths?: 1 | 3 | 12;
+  provider: "CBE" | "TELEBIRR";
+  txnReference?: string;
+  proofText?: string;
+  purchaseIntentId?: string;
+}): Promise<{
+  message: string;
+  pending?: boolean;
+  code?: string;
+  paymentId?: string;
+  balance?: QuotaBalanceSummary;
+  overpaymentEtb?: number;
+  switchedFromSelected?: boolean;
+  fallbackNotice?: string;
+}> {
+  return request("POST", "/api/billing/pay", {
+    ...payload,
+    initData: getTgInitData(),
+  });
 }

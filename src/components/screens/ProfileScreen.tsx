@@ -1,12 +1,15 @@
 "use client";
+import { useState, useEffect, useCallback } from "react";
 import { getTelegramUser, haptic } from "@/lib/telegram";
-import type { UserProfile } from "@/lib/api";
+import { getBillingBalance, type QuotaBalanceSummary, type UserProfile } from "@/lib/api";
 import type { NavTab } from "@/components/ui/BottomNav";
+import PlansScreen from "@/components/screens/PlansScreen";
 
 interface ProfileScreenProps {
   user: UserProfile;
   onLogout: () => void;
   onNavigate?: (tab: NavTab) => void;
+  showToast?: (msg: string, type?: "success" | "error" | "info") => void;
 }
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -30,18 +33,112 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export default function ProfileScreen({ user, onLogout, onNavigate }: ProfileScreenProps) {
+export default function ProfileScreen({ user, onLogout, onNavigate, showToast }: ProfileScreenProps) {
   const tgUser = getTelegramUser();
   const avatarLetter = user.fullName?.[0]?.toUpperCase() ?? "?";
   const isAdmin = user.isAdmin ?? (user.role === "OWNER" || user.role === "MANAGER" || user.role === "ADMIN");
 
+  const [profileSection, setProfileSection] = useState<"account" | "pricing">("account");
+  const [pricingStartView, setPricingStartView] = useState<"overview" | "plans" | "topup">("overview");
+  const [balance, setBalance] = useState<QuotaBalanceSummary | null>(null);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let active = true;
+    getBillingBalance()
+      .then((res) => {
+        if (active) setBalance(res.balance);
+      })
+      .catch(() => {
+        // Non-fatal in profile overview
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, profileSection]);
+
+  const fallbackToast = useCallback(
+    (msg: string, type?: "success" | "error" | "info") => {
+      if (showToast) showToast(msg, type);
+    },
+    [showToast]
+  );
+
+  function openPricingView(view: "overview" | "plans" | "topup") {
+    haptic("selection");
+    setPricingStartView(view);
+    setProfileSection("pricing");
+  }
+
   return (
     <div className="screen">
-      <div className="screen-header">
-        <h1 className="screen-title">Profile</h1>
+      <div
+        className="screen-header"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap",
+        }}
+      >
+        <h1 className="screen-title">
+          {profileSection === "pricing" ? "Plans & Pricing" : "Profile"}
+        </h1>
+
+        {isAdmin && (
+          <div
+            style={{
+              display: "inline-flex",
+              padding: "3px",
+              borderRadius: "10px",
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              gap: "3px",
+            }}
+          >
+            {(["account", "pricing"] as const).map((tabKey) => {
+              const active = profileSection === tabKey;
+              return (
+                <button
+                  key={tabKey}
+                  type="button"
+                  onClick={() => {
+                    haptic("selection");
+                    if (tabKey === "pricing") setPricingStartView("overview");
+                    setProfileSection(tabKey);
+                  }}
+                  style={{
+                    padding: "6px 11px",
+                    borderRadius: "8px",
+                    border: "none",
+                    background: active ? "rgba(16, 185, 129, 0.2)" : "transparent",
+                    color: active ? "#34d399" : "#94a3b8",
+                    fontSize: "12.5px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  {tabKey === "account" ? "Account" : "Pricing"}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="screen-content">
+        {profileSection === "pricing" && isAdmin ? (
+          <PlansScreen
+            key={pricingStartView}
+            user={user}
+            initialView={pricingStartView}
+            embedded
+            onBack={() => setProfileSection("account")}
+            showToast={fallbackToast}
+          />
+        ) : (
+          <>
         {/* Avatar + name */}
         <div
           style={{
@@ -151,6 +248,117 @@ export default function ProfileScreen({ user, onLogout, onNavigate }: ProfileScr
           </div>
         )}
 
+        {/* Interactive Subscription & Pricing Card (Admin Only) */}
+        {isAdmin && (
+          <div
+            className="card"
+            style={{
+              marginBottom: "16px",
+              padding: "16px",
+              borderRadius: "16px",
+              border: "1px solid rgba(16, 185, 129, 0.28)",
+              background: "linear-gradient(145deg, rgba(16, 185, 129, 0.08) 0%, rgba(13, 21, 39, 0.85) 100%)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+              <div>
+                <div style={{ fontSize: "12px", color: "#94a3b8", fontWeight: 600 }}>Subscription Plan</div>
+                <div style={{ fontSize: "17px", fontWeight: 800, color: "#f8fafc" }}>
+                  {balance ? `${balance.planName} Plan` : "Loading plan..."}
+                </div>
+              </div>
+              {balance && (
+                <button
+                  type="button"
+                  onClick={() => openPricingView("overview")}
+                  style={{
+                    padding: "5px 11px",
+                    borderRadius: "999px",
+                    background: "rgba(16, 185, 129, 0.16)",
+                    border: "1px solid rgba(16, 185, 129, 0.35)",
+                    color: "#34d399",
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  {balance.totalRemaining} left · View →
+                </button>
+              )}
+            </div>
+
+            {balance && (
+              <>
+                <div
+                  style={{
+                    height: "6px",
+                    borderRadius: "999px",
+                    background: "rgba(255,255,255,0.1)",
+                    overflow: "hidden",
+                    marginBottom: "8px",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${Math.max(
+                        0,
+                        Math.min(100, Math.round((balance.planRemaining / Math.max(1, balance.monthlyAllowance)) * 100))
+                      )}%`,
+                      height: "100%",
+                      borderRadius: "999px",
+                      background:
+                        balance.planRemaining === 0
+                          ? "#ef4444"
+                          : balance.planRemaining <= Math.max(3, Math.round(balance.monthlyAllowance * 0.25))
+                          ? "#f59e0b"
+                          : "#10b981",
+                    }}
+                  />
+                </div>
+                <div style={{ fontSize: "12px", color: "#94a3b8", marginBottom: "12px" }}>
+                  {balance.planRemaining} of {balance.monthlyAllowance} monthly verifications left
+                  {balance.topupRemaining > 0 ? ` · +${balance.topupRemaining} top-up` : ""}
+                </div>
+              </>
+            )}
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+              <button
+                type="button"
+                onClick={() => openPricingView("topup")}
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: "11px",
+                  background: "linear-gradient(135deg, #0b7a56 0%, #059669 100%)",
+                  color: "#fff",
+                  fontSize: "13.5px",
+                  fontWeight: 700,
+                  border: "none",
+                  cursor: "pointer",
+                }}
+              >
+                Top up
+              </button>
+              <button
+                type="button"
+                onClick={() => openPricingView("plans")}
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: "11px",
+                  background: "rgba(255,255,255,0.06)",
+                  color: "#f8fafc",
+                  fontSize: "13.5px",
+                  fontWeight: 700,
+                  border: "1px solid rgba(255,255,255,0.14)",
+                  cursor: "pointer",
+                }}
+              >
+                Choose a plan
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Help & Support Button */}
         {onNavigate && (
           <button
@@ -202,6 +410,8 @@ export default function ProfileScreen({ user, onLogout, onNavigate }: ProfileScr
         >
           Sign Out
         </button>
+          </>
+        )}
       </div>
     </div>
   );

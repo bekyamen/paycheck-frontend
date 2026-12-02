@@ -6,7 +6,7 @@ import { CbeLogo, TelebirrLogo } from "@/components/ui/BankLogos";
 
 interface HomeScreenProps {
   user: UserProfile;
-  onNavigate: (tab: "verify" | "accounts" | "cashiers" | "profile") => void;
+  onNavigate: (tab: "verify" | "accounts" | "cashiers" | "plans" | "profile") => void;
   onQuickScan?: () => void;
 }
 
@@ -22,7 +22,7 @@ export default function HomeScreen({ user, onNavigate, onQuickScan }: HomeScreen
   const accountsCount = user.accountsCount ?? 2;
   const cashiersCount = user.cashiersCount ?? 1;
 
-  const handleAction = (tab: "verify" | "accounts" | "cashiers" | "profile") => {
+  const handleAction = (tab: "verify" | "accounts" | "cashiers" | "plans" | "profile") => {
     haptic("selection");
     onNavigate(tab);
   };
@@ -626,6 +626,51 @@ export default function HomeScreen({ user, onNavigate, onQuickScan }: HomeScreen
               </strong>
               <p style={{ fontSize: "12px", color: "#8fa2bd", margin: "3px 0 0", lineHeight: 1.3 }}>
                 Branch info, phone number and sign out
+              </p>
+            </div>
+            <span style={{ fontSize: "20px", color: "#64748b", fontWeight: 600 }}>›</span>
+          </div>
+
+          {/* 5. Plans & Top-Up */}
+          <div
+            onClick={() => handleAction("plans")}
+            style={{
+              background: "rgba(10, 18, 36, 0.78)",
+              backdropFilter: "blur(12px)",
+              border: "1px solid rgba(255, 255, 255, 0.08)",
+              borderLeft: "3.5px solid #38bdf8",
+              borderRadius: "18px",
+              padding: "14px 16px",
+              display: "flex",
+              alignItems: "center",
+              gap: "14px",
+              cursor: "pointer",
+              boxShadow: "0 4px 20px rgba(0, 0, 0, 0.25)",
+              userSelect: "none",
+            }}
+          >
+            <div
+              style={{
+                width: "48px",
+                height: "48px",
+                borderRadius: "14px",
+                background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+                fontSize: "22px",
+                boxShadow: "0 4px 12px rgba(2, 132, 199, 0.3)",
+              }}
+            >
+              💎
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ fontSize: "15.5px", fontWeight: 700, color: "#ffffff", display: "block" }}>
+                Plans & Top-Up
+              </strong>
+              <p style={{ fontSize: "12px", color: "#8fa2bd", margin: "3px 0 0", lineHeight: 1.3 }}>
+                Check verifications left, upgrade plan or buy packs
               </p>
             </div>
             <span style={{ fontSize: "20px", color: "#64748b", fontWeight: 600 }}>›</span>

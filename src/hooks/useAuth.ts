@@ -94,6 +94,16 @@ export function useAuth() {
         return;
       }
 
+      // Check stored token FIRST so an active session (including a Cashier session)
+      // is preserved across page reloads / Mini App reopens without being overridden
+      // by Telegram initData auto-login.
+      const stored = typeof window !== "undefined" ? localStorage.getItem("cf_token") : null;
+      if (stored) {
+        setToken(stored);
+        await loadUser();
+        return;
+      }
+
       const initData = getInitData();
 
       if (initData) {
@@ -115,16 +125,8 @@ export function useAuth() {
             }
           }
         } catch (e: unknown) {
-          console.warn("Telegram auth failed, falling back to local storage:", e);
+          console.warn("Telegram auth failed, falling back to login:", e);
         }
-      }
-
-      // Check stored token
-      const stored = typeof window !== "undefined" ? localStorage.getItem("cf_token") : null;
-      if (stored) {
-        setToken(stored);
-        await loadUser();
-        return;
       }
 
       setScreen("login");

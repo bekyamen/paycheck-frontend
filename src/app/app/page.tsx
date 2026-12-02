@@ -13,6 +13,7 @@ import AccountsScreen from "@/components/screens/AccountsScreen";
 import CashiersScreen from "@/components/screens/CashiersScreen";
 import ProfileScreen from "@/components/screens/ProfileScreen";
 import SupportScreen from "@/components/screens/SupportScreen";
+import PlansScreen from "@/components/screens/PlansScreen";
 import { miniappLink, type UserProfile } from "@/lib/api";
 
 export default function MiniAppPage() {
@@ -120,7 +121,7 @@ export default function MiniAppPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [screen, activeTab]);
 
-  function handleAuthSuccess(token: string, profile: UserProfile, _isCashier?: boolean) {
+  function handleAuthSuccess(token: string, profile: UserProfile, isCashier?: boolean) {
     if (typeof window !== "undefined") {
       localStorage.removeItem("manual_logout");
       localStorage.removeItem("cf_logged_out");
@@ -132,9 +133,10 @@ export default function MiniAppPage() {
     setSelectedTab("verify");
     setScreen("app");
 
-    // Automatically link Telegram account if inside Telegram
+    // Automatically link Telegram account for non-cashier users if inside Telegram
+    const isCashierUser = Boolean(isCashier) || profile.role === "CASHIER";
     const initData = typeof window !== "undefined" ? (window.Telegram?.WebApp?.initData || "") : "";
-    if (initData) {
+    if (initData && !isCashierUser) {
       miniappLink(initData).catch((err: unknown) => {
         console.warn("Could not link Telegram account:", (err as Error)?.message);
       });
@@ -230,6 +232,7 @@ export default function MiniAppPage() {
           showToast={showToast}
           onLogout={handleLogout}
           onBack={isAdmin ? handleGoBack : undefined}
+          onOpenPlans={isAdmin ? () => navigateTab("plans") : undefined}
           onScannerOpenChange={setIsScannerOpen}
         />
       )}
@@ -250,12 +253,22 @@ export default function MiniAppPage() {
         />
       )}
 
+      {/* Plans & Top-Up (Admin Only) */}
+      {activeTab === "plans" && isAdmin && (
+        <PlansScreen
+          user={user}
+          onBack={handleGoBack}
+          showToast={showToast}
+        />
+      )}
+
       {/* Profile (Both Admin and Cashier) */}
       {activeTab === "profile" && (
         <ProfileScreen
           user={user}
           onLogout={handleLogout}
           onNavigate={(tab) => navigateTab(tab)}
+          showToast={showToast}
         />
       )}
 

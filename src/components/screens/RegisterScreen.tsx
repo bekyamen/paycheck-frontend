@@ -124,7 +124,8 @@ export default function RegisterScreen({
     haptic("selection");
 
     try {
-      const initData = getInitData();
+      const rawInitData = getInitData();
+      const initData = rawInitData || (process.env.NODE_ENV === "development" ? "dev_bypass" : "");
       const res = await register({
         initData,
         fullName: trimmedName,
