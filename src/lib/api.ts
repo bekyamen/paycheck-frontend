@@ -190,7 +190,7 @@ export function logout(): Promise<{ message: string }> {
 export interface BankAccount {
   id: string;
   organizationId?: string;
-  bankName: "CBE" | "TELEBIRR" | string;
+  bankName: "CBE" | "TELEBIRR" | "AWASH" | "BOA" | string;
   accountNumber: string;
   accountHolderName: string;
   isActive: boolean;
@@ -203,6 +203,7 @@ export interface AccountsResponse {
     CBE?: BankAccount[];
     TELEBIRR?: BankAccount[];
     AWASH?: BankAccount[];
+    BOA?: BankAccount[];
     [key: string]: BankAccount[] | undefined;
   };
 }
@@ -211,7 +212,7 @@ export async function getAccounts(): Promise<AccountsResponse> {
   const data = await request<AccountsResponse>("GET", "/api/settings/accounts");
   return {
     accounts: Array.isArray(data?.accounts) ? data.accounts : [],
-    grouped: data?.grouped || { CBE: [], TELEBIRR: [], AWASH: [] },
+    grouped: data?.grouped || { CBE: [], TELEBIRR: [], AWASH: [], BOA: [] },
   };
 }
 
@@ -283,7 +284,16 @@ export async function deleteCashier(id: string): Promise<{ message: string; ok: 
 // ── Payment Verification ──────────────────────────────────────────────────────
 export interface VerificationResult {
   id?: string;
-  status: "VERIFIED" | "FLAGGED_DUPLICATE" | "AMOUNT_MISMATCH" | "INVALID" | "INVALID_RECEIPT" | "FAILED_UPSTREAM" | "NEEDS_REVIEW" | string;
+  status:
+    | "VERIFIED"
+    | "FLAGGED_DUPLICATE"
+    | "AMOUNT_MISMATCH"
+    | "INVALID"
+    | "INVALID_RECEIPT"
+    | "FAILED_UPSTREAM"
+    | "NEEDS_REVIEW"
+    | "NEEDS_INPUT"
+    | string;
   code?: string;
   awashResult?: string;
   mismatchReason?: string;
@@ -314,6 +324,7 @@ export function verifyManual(payload: {
   txnReference: string;
   amount?: number;
   expectedAmount?: number;
+  senderAccount?: string;
   payerPhone?: string;
 }): Promise<VerificationResult> {
   return request("POST", "/api/verify/manual", payload);

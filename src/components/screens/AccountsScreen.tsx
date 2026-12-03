@@ -10,7 +10,7 @@ import {
   toggleAccount,
 } from "@/lib/api";
 import { haptic } from "@/lib/telegram";
-import { CbeLogo, TelebirrLogo, AwashLogo, BankLogo } from "@/components/ui/BankLogos";
+import { CbeLogo, TelebirrLogo, AwashLogo, BoaLogo, BankLogo } from "@/components/ui/BankLogos";
 
 interface AccountsScreenProps {
   user: UserProfile;
@@ -21,6 +21,7 @@ const BANKS = [
   { value: "CBE", label: "Commercial Bank of Ethiopia (CBE)", icon: "🏦" },
   { value: "TELEBIRR", label: "Telebirr", icon: "📱" },
   { value: "AWASH", label: "Awash Bank (Beta)", icon: "🏦" },
+  { value: "BOA", label: "Bank of Abyssinia (BOA)", icon: "🏦" },
 ];
 
 type ModalState =
@@ -29,10 +30,17 @@ type ModalState =
   | null;
 
 export default function AccountsScreen({ user, showToast }: AccountsScreenProps) {
-  const [groupedAccounts, setGroupedAccounts] = useState<{ CBE: BankAccount[]; TELEBIRR: BankAccount[]; AWASH: BankAccount[]; [k: string]: BankAccount[] }>({
+  const [groupedAccounts, setGroupedAccounts] = useState<{
+    CBE: BankAccount[];
+    TELEBIRR: BankAccount[];
+    AWASH: BankAccount[];
+    BOA: BankAccount[];
+    [k: string]: BankAccount[];
+  }>({
     CBE: [],
     TELEBIRR: [],
     AWASH: [],
+    BOA: [],
   });
   const [allAccounts, setAllAccounts] = useState<BankAccount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,6 +70,7 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
         CBE: data.grouped.CBE || [],
         TELEBIRR: data.grouped.TELEBIRR || [],
         AWASH: data.grouped.AWASH || [],
+        BOA: data.grouped.BOA || [],
       });
     } catch (err: any) {
       showToast(err.message || "Failed to load receiving accounts", "error");
@@ -247,6 +256,8 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
                   ? "13-Digit Account Number"
                   : addBank === "AWASH"
                   ? "Awash Account Number (10–16 digits)"
+                  : addBank === "BOA"
+                  ? "BOA Account Number (6–16 digits)"
                   : addBank === "TELEBIRR"
                   ? "Telebirr Mobile Phone Number"
                   : "Account Number / Phone Number"}
@@ -260,6 +271,8 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
                     ? "1000123456789"
                     : addBank === "AWASH"
                     ? "01320123456500"
+                    : addBank === "BOA"
+                    ? "100012345618"
                     : addBank === "TELEBIRR"
                     ? "0912345678"
                     : "Select a provider first"
@@ -402,6 +415,38 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                   {groupedAccounts.AWASH?.map((acc) => (
+                    <AccountItemCard
+                      key={acc.id}
+                      account={acc}
+                      onToggle={() => handleToggle(acc)}
+                      onEdit={() => {
+                        setEditHolder(acc.accountHolderName);
+                        setModal({ type: "edit", account: acc });
+                      }}
+                      onDelete={() => setModal({ type: "delete", account: acc })}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* BOA GROUP */}
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+                <BoaLogo size={22} />
+                <h3 style={{ fontSize: "16px", fontWeight: 700 }}>Bank of Abyssinia (BOA)</h3>
+                <span className="badge" style={{ marginLeft: "auto", fontSize: "11px" }}>
+                  {groupedAccounts.BOA?.length || 0}
+                </span>
+              </div>
+
+              {groupedAccounts.BOA?.length === 0 ? (
+                <div className="card" style={{ padding: "16px", textAlign: "center", color: "var(--tg-theme-hint-color)" }}>
+                  No Bank of Abyssinia accounts added.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {groupedAccounts.BOA?.map((acc) => (
                     <AccountItemCard
                       key={acc.id}
                       account={acc}

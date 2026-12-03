@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 import type { BankAccount, UserProfile } from "@/lib/api";
 import { getAccounts, addAccount } from "@/lib/api";
 import { haptic } from "@/lib/telegram";
-import { CbeLogo, TelebirrLogo, BankLogo } from "@/components/ui/BankLogos";
+import { BankLogo } from "@/components/ui/BankLogos";
 
 interface SettingsScreenProps {
   user: UserProfile;
@@ -14,15 +14,13 @@ const BANKS = [
   { value: "CBE", label: "CBE (Commercial Bank of Ethiopia)", icon: "🏦", placeholder: "1000123456789" },
   { value: "TELEBIRR", label: "Telebirr", icon: "📱", placeholder: "0912345678" },
   { value: "AWASH", label: "Awash Bank (Beta)", icon: "🏦", placeholder: "01320123456500" },
+  { value: "BOA", label: "Bank of Abyssinia (BOA)", icon: "🏦", placeholder: "100012345618" },
 ];
 
 const bankMeta = (value: string) =>
   BANKS.find((b) => b.value === value) ?? { value, label: value, icon: "🏦", placeholder: "" };
 
-function GroupHeader({ icon, label, count }: { icon: string; label: string; count: number }) {
-  const isCbe = label.includes("CBE") || icon === "🏦";
-  const isTelebirr = label.includes("Telebirr") || icon === "📱";
-
+function GroupHeader({ bankCode, label, count }: { bankCode: string; label: string; count: number }) {
   return (
     <div
       style={{
@@ -33,7 +31,7 @@ function GroupHeader({ icon, label, count }: { icon: string; label: string; coun
         padding: "0 4px",
       }}
     >
-      {isCbe ? <CbeLogo size={20} /> : isTelebirr ? <TelebirrLogo size={20} /> : <span style={{ fontSize: "20px" }}>{icon}</span>}
+      <BankLogo bank={bankCode} size={20} />
       <span
         style={{
           fontSize: "12px",
@@ -82,6 +80,8 @@ function ReceivingAccountItem({ account }: { account: BankAccount }) {
             ? "Telebirr Wallet"
             : account.bankName === "AWASH"
             ? "Awash Bank Account"
+            : account.bankName === "BOA"
+            ? "Bank of Abyssinia Account"
             : "CBE Account"}
         </p>
         <p
@@ -173,6 +173,10 @@ export default function SettingsScreen({ user, showToast }: SettingsScreenProps)
       setFormError(`Enter a valid ${bank} account number (at least 10 digits).`);
       return;
     }
+    if (bank === "BOA" && accountNumber.trim().length < 6) {
+      setFormError("Enter a valid BOA account number (at least 6 digits).");
+      return;
+    }
     if (!holderName.trim()) {
       setFormError("Account holder name is required.");
       return;
@@ -253,8 +257,8 @@ export default function SettingsScreen({ user, showToast }: SettingsScreenProps)
           >
             <span style={{ fontSize: "18px", lineHeight: 1.3 }}>ℹ️</span>
             <p style={{ fontSize: "13px", color: "var(--tg-theme-hint-color)", lineHeight: 1.5 }}>
-              These are the accounts your customers send payments to. Add your CBE bank account or
-              Telebirr wallet here.
+              These are the accounts your customers send payments to. Add your CBE, Awash Bank,
+              Bank of Abyssinia (BOA) account, or Telebirr wallet here.
             </p>
           </div>
 
@@ -285,7 +289,7 @@ export default function SettingsScreen({ user, showToast }: SettingsScreenProps)
               const meta = bankMeta(bankName);
               return (
                 <div key={bankName} style={{ marginBottom: "24px" }}>
-                  <GroupHeader icon={meta.icon} label={meta.label} count={accs.length} />
+                  <GroupHeader bankCode={bankName} label={meta.label} count={accs.length} />
                   {accs.map((acc) => (
                     <ReceivingAccountItem key={acc.id} account={acc} />
                   ))}

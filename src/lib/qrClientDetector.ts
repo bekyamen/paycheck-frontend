@@ -1,5 +1,5 @@
 export interface ClientQrScanResult {
-  kind: "CBE" | "TELEBIRR" | "AWASH" | "QR" | "PDF" | "NONE";
+  kind: "CBE" | "TELEBIRR" | "AWASH" | "BOA" | "QR" | "PDF" | "NONE";
   caption: string;
   rawValue: string | null;
 }
@@ -51,6 +51,13 @@ function classifyQrPayload(raw: string): ClientQrScanResult {
     return {
       kind: "AWASH",
       caption: "Awash Bank QR detected — link will be verified directly.",
+      rawValue: trimmed,
+    };
+  }
+  if (/cs\.bankofabyssinia\.com|bankofabyssinia/i.test(trimmed)) {
+    return {
+      kind: "BOA",
+      caption: "Bank of Abyssinia QR detected — link will be verified directly.",
       rawValue: trimmed,
     };
   }

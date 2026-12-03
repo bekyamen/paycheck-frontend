@@ -145,6 +145,52 @@ export function AwashLogo({ size = 24, className, style, badge = false }: LogoPr
 }
 
 /**
+ * Bank of Abyssinia (BOA) Brand Emblem (6-petal golden star)
+ */
+export function BoaLogo({ size = 24, className, style, badge = false }: LogoProps) {
+  const dim = typeof size === "number" ? `${size}px` : size;
+  const svg = (
+    <svg
+      width={dim}
+      height={dim}
+      viewBox="0 0 32 32"
+      fill="none"
+      className={className}
+      style={{ display: "inline-block", verticalAlign: "middle", flexShrink: 0, ...style }}
+      aria-label="Bank of Abyssinia (BOA)"
+    >
+      <rect x="2" y="2" width="28" height="28" rx="8" fill="#1f1605" stroke="#eab308" strokeWidth="1.8" />
+      <g fill="#facc15" transform="translate(16 16)">
+        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" />
+        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" transform="rotate(60)" />
+        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" transform="rotate(120)" />
+        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" transform="rotate(180)" />
+        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" transform="rotate(240)" />
+        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" transform="rotate(300)" />
+      </g>
+    </svg>
+  );
+
+  if (badge) {
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "rgba(255, 255, 255, 0.08)",
+          borderRadius: "8px",
+          padding: "3px",
+        }}
+      >
+        {svg}
+      </span>
+    );
+  }
+  return svg;
+}
+
+/**
  * Universal Bank Logo switcher component
  */
 export function BankLogo({
@@ -169,6 +215,9 @@ export function BankLogo({
   }
   if (upper === "AWASH" || upper === "AWASH BANK") {
     return <AwashLogo size={size} className={className} style={style} badge={badge} />;
+  }
+  if (upper === "BOA" || upper === "ABYSSINIA" || upper === "BANK OF ABYSSINIA") {
+    return <BoaLogo size={size} className={className} style={style} badge={badge} />;
   }
 
   // Fallback generic bank icon

@@ -2,7 +2,7 @@
 import React from "react";
 import type { UserProfile } from "@/lib/api";
 import { haptic } from "@/lib/telegram";
-import { CbeLogo, TelebirrLogo } from "@/components/ui/BankLogos";
+import { CbeLogo, TelebirrLogo, AwashLogo, BoaLogo } from "@/components/ui/BankLogos";
 
 interface HomeScreenProps {
   user: UserProfile;
@@ -282,7 +282,7 @@ export default function HomeScreen({ user, onNavigate, onQuickScan }: HomeScreen
                 lineHeight: 1.35,
               }}
             >
-              Check CBE or Telebirr customer payment receipts
+              Check CBE, Telebirr, Awash & BOA customer payment receipts
             </p>
           </div>
 
@@ -474,10 +474,12 @@ export default function HomeScreen({ user, onNavigate, onQuickScan }: HomeScreen
                 <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                   <CbeLogo size={14} />
                   <TelebirrLogo size={14} />
+                  <AwashLogo size={14} />
+                  <BoaLogo size={14} />
                 </div>
               </div>
               <p style={{ fontSize: "12px", color: "#8fa2bd", margin: "3px 0 0", lineHeight: 1.3 }}>
-                Check CBE or Telebirr customer payment receipts
+                Check CBE, Telebirr, Awash & BOA customer payment receipts
               </p>
             </div>
             <span style={{ fontSize: "20px", color: "#64748b", fontWeight: 600 }}>›</span>
@@ -526,10 +528,12 @@ export default function HomeScreen({ user, onNavigate, onQuickScan }: HomeScreen
                 <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                   <CbeLogo size={14} />
                   <TelebirrLogo size={14} />
+                  <AwashLogo size={14} />
+                  <BoaLogo size={14} />
                 </div>
               </div>
               <p style={{ fontSize: "12px", color: "#8fa2bd", margin: "3px 0 0", lineHeight: 1.3 }}>
-                Manage CBE Bank accounts & Telebirr numbers
+                Manage CBE, Telebirr, Awash & BOA receiving accounts
               </p>
             </div>
             <span style={{ fontSize: "20px", color: "#64748b", fontWeight: 600 }}>›</span>

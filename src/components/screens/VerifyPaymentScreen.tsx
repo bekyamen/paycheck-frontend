@@ -119,7 +119,7 @@ export default function VerifyPaymentScreen({
   const [stagedFile, setStagedFile] = useState<File | null>(null);
   const [stagedPreviewUrl, setStagedPreviewUrl] = useState<string | null>(null);
   const [stagedCaption, setStagedCaption] = useState<string>("");
-  const [stagedProvider, setStagedProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | undefined>(undefined);
+  const [stagedProvider, setStagedProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | "BOA" | undefined>(undefined);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const stagedPreviewUrlRef = useRef<string | null>(null);
   const qrScanTokenRef = useRef<number>(0);
@@ -137,9 +137,11 @@ export default function VerifyPaymentScreen({
   }, []);
 
   // Reference / SMS form state
-  const [provider, setProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | "">("");
+  const [provider, setProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | "BOA" | "">("");
   const [providerError, setProviderError] = useState("");
   const [txnReference, setTxnReference] = useState("");
+  const [boaSenderSuffix, setBoaSenderSuffix] = useState("");
+  const [boaPromptSuffix, setBoaPromptSuffix] = useState("");
   const [amount, setAmount] = useState("");
   const [smsText, setSmsText] = useState("");
   const [smsExpectedAmount, setSmsExpectedAmount] = useState("");
@@ -348,6 +350,8 @@ export default function VerifyPaymentScreen({
           setStagedProvider("CBE");
         } else if (scan.kind === "AWASH") {
           setStagedProvider("AWASH");
+        } else if (scan.kind === "BOA") {
+          setStagedProvider("BOA");
         } else {
           setStagedProvider(undefined);
         }
@@ -408,29 +412,39 @@ export default function VerifyPaymentScreen({
       showToast(
         provider === "AWASH"
           ? "Please paste the Awash Bank receipt link (https://awashpay.awashbank.com:8225/...)"
+          : provider === "BOA"
+          ? "Please enter a BOA reference (e.g. FT262597FRJ6) or BOA slip URL"
           : "Please enter a transaction reference (e.g. FT...)",
         "error"
       );
       return;
     }
+    const cleanBoaSuffix = boaSenderSuffix.replace(/\D/g, "");
+    if (provider === "BOA" && cleanBoaSuffix && cleanBoaSuffix.length !== 5) {
+      showToast("Sender BOA account suffix must be exactly 5 digits", "error");
+      return;
+    }
+    const isOptionalAmountProvider = provider === "AWASH" || provider === "BOA";
     const rawNum = amount.trim() ? parseFloat(amount) : undefined;
-    if (provider !== "AWASH" && (rawNum === undefined || isNaN(rawNum) || rawNum <= 0)) {
+    if (!isOptionalAmountProvider && (rawNum === undefined || isNaN(rawNum) || rawNum <= 0)) {
       showToast("Please enter a valid payment amount", "error");
       return;
     }
-    if (provider === "AWASH" && rawNum !== undefined && (isNaN(rawNum) || rawNum <= 0)) {
+    if (isOptionalAmountProvider && rawNum !== undefined && (isNaN(rawNum) || rawNum <= 0)) {
       showToast("Expected amount must be a positive number", "error");
       return;
     }
 
     setLoading(true);
     setResult(null);
+    setBoaPromptSuffix("");
     try {
       const res = await verifyManual({
         provider,
         txnReference: txnReference.trim(),
+        ...(provider === "BOA" && cleanBoaSuffix.length === 5 ? { senderAccount: cleanBoaSuffix } : {}),
         ...(rawNum !== undefined && !isNaN(rawNum)
-          ? provider === "AWASH"
+          ? isOptionalAmountProvider
             ? { expectedAmount: rawNum }
             : { amount: rawNum }
           : {}),
@@ -528,11 +542,16 @@ export default function VerifyPaymentScreen({
     result && (result.code === "UNVERIFIABLE" || result.awashResult === "UNVERIFIABLE")
   );
 
+  const isNeedsInput = Boolean(
+    result && (result.status === "NEEDS_INPUT" || result.code === "NEEDS_SENDER_SUFFIX")
+  );
+
   const isPendingUpstream = Boolean(
     result &&
       !isSubscriptionExpired &&
       !isReceiptTooOld &&
       !isNeedsReview &&
+      !isNeedsInput &&
       (result.status === "FAILED_UPSTREAM" || result.status === "PENDING")
   );
 
@@ -543,6 +562,7 @@ export default function VerifyPaymentScreen({
       !isWrongReceiver &&
       !isPendingUpstream &&
       !isNeedsReview &&
+      !isNeedsInput &&
       !isUnverifiable &&
       (result.status === "INVALID_RECEIPT" ||
         result.status === "INVALID" ||
@@ -928,8 +948,9 @@ export default function VerifyPaymentScreen({
                   value={provider}
                   onChange={(e) => {
                     haptic("selection");
-                    setProvider(e.target.value as "CBE" | "TELEBIRR" | "AWASH" | "");
+                    setProvider(e.target.value as "CBE" | "TELEBIRR" | "AWASH" | "BOA" | "");
                     setProviderError("");
+                    setBoaSenderSuffix("");
                   }}
                   disabled={loading}
                 >
@@ -937,6 +958,7 @@ export default function VerifyPaymentScreen({
                   <option value="CBE">Commercial Bank of Ethiopia (CBE)</option>
                   <option value="TELEBIRR">Telebirr</option>
                   <option value="AWASH">Awash Bank (Beta)</option>
+                  <option value="BOA">Bank of Abyssinia (BOA)</option>
                 </select>
                 {providerError && (
                   <span style={{ color: "#ff453a", fontSize: "12px", fontWeight: 600, marginTop: "4px", display: "block" }}>
@@ -947,7 +969,11 @@ export default function VerifyPaymentScreen({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="txn-ref">
-                  {provider === "AWASH" ? "Awash Receipt Link (HTTPS)" : "Transaction Reference"}
+                  {provider === "AWASH"
+                    ? "Awash Receipt Link (HTTPS)"
+                    : provider === "BOA"
+                    ? "BOA Reference or Slip Link"
+                    : "Transaction Reference"}
                 </label>
                 <input
                   id="txn-ref"
@@ -958,6 +984,8 @@ export default function VerifyPaymentScreen({
                       ? "e.g. FT26286ZF0XC"
                       : provider === "AWASH"
                       ? "https://awashpay.awashbank.com:8225/-2KG6Z..."
+                      : provider === "BOA"
+                      ? "e.g. FT262597FRJ6 or https://cs.bankofabyssinia.com/..."
                       : provider === "TELEBIRR"
                       ? "e.g. DA83..."
                       : "Select a provider first"
@@ -968,9 +996,28 @@ export default function VerifyPaymentScreen({
                 />
               </div>
 
+              {provider === "BOA" && (
+                <div className="form-group">
+                  <label className="form-label" htmlFor="boa-sender-suffix">
+                    Sender Account Last 5 Digits (Optional if in ref/link)
+                  </label>
+                  <input
+                    id="boa-sender-suffix"
+                    className="form-input"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={5}
+                    placeholder="e.g. 11795 (last 5 digits of payer's BOA account)"
+                    value={boaSenderSuffix}
+                    onChange={(e) => setBoaSenderSuffix(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                    disabled={loading}
+                  />
+                </div>
+              )}
+
               <div className="form-group">
                 <label className="form-label" htmlFor="txn-amount">
-                  {provider === "AWASH" ? "Expected Amount (ETB, Optional)" : "Amount (ETB)"}
+                  {provider === "AWASH" || provider === "BOA" ? "Expected Amount (ETB, Optional)" : "Amount (ETB)"}
                 </label>
                 <input
                   id="txn-amount"
@@ -998,7 +1045,7 @@ export default function VerifyPaymentScreen({
                   id="sms-raw-input"
                   className="form-input"
                   rows={3}
-                  placeholder="Paste full Telebirr / CBE confirmation SMS or Awash / CBE / Telebirr https:// receipt link..."
+                  placeholder="Paste full Telebirr / CBE / BOA confirmation SMS or Awash / BOA / CBE / Telebirr https:// receipt link..."
                   value={smsText}
                   onChange={(e) => setSmsText(e.target.value)}
                   disabled={loading}
@@ -1042,7 +1089,7 @@ export default function VerifyPaymentScreen({
                 ? "2px solid #30d158"
                 : result.status === "FLAGGED_DUPLICATE"
                 ? "2px solid #ff453a"
-                : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isNeedsReview
+                : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isNeedsReview || isNeedsInput
                 ? "2px solid #ff9f0a"
                 : "2px solid #ff453a",
             background:
@@ -1050,7 +1097,7 @@ export default function VerifyPaymentScreen({
                 ? "rgba(48, 209, 88, 0.12)"
                 : result.status === "FLAGGED_DUPLICATE"
                 ? "rgba(255, 69, 58, 0.12)"
-                : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isNeedsReview
+                : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isNeedsReview || isNeedsInput
                 ? "rgba(255, 159, 10, 0.14)"
                 : "rgba(255, 69, 58, 0.12)",
           }}
@@ -1065,18 +1112,18 @@ export default function VerifyPaymentScreen({
                   background:
                     result.status === "VERIFIED"
                       ? "#30d158"
-                      : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isReceiptTooOld || isNeedsReview
+                      : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isReceiptTooOld || isNeedsReview || isNeedsInput
                       ? "#ff9f0a"
                       : "#ff453a",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   fontSize: "20px",
-                  color: result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isReceiptTooOld || isNeedsReview ? "#000" : "#fff",
+                  color: result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isPendingUpstream || isSubscriptionExpired || isReceiptTooOld || isNeedsReview || isNeedsInput ? "#000" : "#fff",
                   flexShrink: 0,
                 }}
               >
-                {result.status === "VERIFIED" ? "✓" : isSubscriptionExpired ? "💳" : isReceiptTooOld ? "⏱️" : isPendingUpstream ? "⏳" : isUnverifiable ? "?" : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isNeedsReview ? "!" : "✕"}
+                {result.status === "VERIFIED" ? "✓" : isSubscriptionExpired ? "💳" : isReceiptTooOld ? "⏱️" : isPendingUpstream ? "⏳" : isNeedsInput ? "✏️" : isUnverifiable ? "?" : result.status === "AMOUNT_MISMATCH" || isWrongReceiver || isNeedsReview ? "!" : "✕"}
               </div>
               <div style={{ minWidth: 0 }}>
                 <h3 style={{ fontSize: "17px", fontWeight: 800 }}>
@@ -1088,6 +1135,8 @@ export default function VerifyPaymentScreen({
                     ? "Limit Reached / ገደብ አልቋል"
                     : isSubscriptionExpired
                     ? "Telebirr Service Paused"
+                    : isNeedsInput
+                    ? "Last 5 Sender Digits Required"
                     : isNeedsReview
                     ? "Needs Review / ክለሳ ያስፈልጋል"
                     : isUnverifiable
@@ -1113,6 +1162,8 @@ export default function VerifyPaymentScreen({
                     ? result.message || "Verification limit reached. Upgrade or buy a top-up pack."
                     : isSubscriptionExpired
                     ? result.message || "Telebirr verification subscription/credits have finished. Please renew your Telebirr verification plan or contact support."
+                    : isNeedsInput
+                    ? result.message || "Enter the last 5 digits of the sender's BOA account to verify (no credit was deducted)."
                     : isNeedsReview
                     ? result.message || "Receiver account matched, but name did not match. No credit deducted."
                     : isUnverifiable
@@ -1146,6 +1197,84 @@ export default function VerifyPaymentScreen({
               ✕
             </button>
           </div>
+
+          {isNeedsInput && (result.txnReference || result.reference) && (
+            <form
+              style={{
+                background: "rgba(255, 159, 10, 0.14)",
+                border: "1px solid rgba(255, 159, 10, 0.35)",
+                borderRadius: "12px",
+                padding: "12px",
+                margin: "8px 0 12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "10px",
+              }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const ref = (result.txnReference || result.reference || "").trim();
+                const cleanSuffix = boaPromptSuffix.replace(/\D/g, "");
+                if (!ref || cleanSuffix.length !== 5) {
+                  showToast("Enter the last 5 digits of the sender's BOA account", "error");
+                  haptic("error");
+                  return;
+                }
+                const parsedExp = amount.trim() ? parseFloat(amount) : undefined;
+                const exp =
+                  result.expectedAmount && Number(result.expectedAmount) > 0
+                    ? Number(result.expectedAmount)
+                    : parsedExp && parsedExp > 0
+                    ? parsedExp
+                    : undefined;
+                haptic("selection");
+                setLoading(true);
+                try {
+                  const completed = await verifyManual({
+                    provider: "BOA",
+                    txnReference: ref,
+                    senderAccount: cleanSuffix,
+                    ...(exp ? { expectedAmount: exp } : {}),
+                  });
+                  setBoaPromptSuffix("");
+                  setResult(completed);
+                  handleResultHaptic(completed.status);
+                  applyVerificationInstant(completed, range);
+                } catch (err: unknown) {
+                  haptic("error");
+                  const errObj = err as Error & { verificationResult?: VerificationResult };
+                  const msg = errObj.message || "BOA verification failed";
+                  const nextRes = errObj.verificationResult || { status: "INVALID_RECEIPT", message: msg };
+                  setResult(nextRes);
+                  showToast(msg, "error");
+                } finally {
+                  setLoading(false);
+                }
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "12px" }}>
+                <span className="text-muted">BOA Reference:</span>
+                <code style={{ fontWeight: 700, color: "#60a5fa" }}>{result.txnReference || result.reference}</code>
+              </div>
+              <input
+                className="form-input"
+                type="text"
+                inputMode="numeric"
+                maxLength={5}
+                placeholder="Last 5 digits of sender's BOA account (e.g. 11795)"
+                value={boaPromptSuffix}
+                onChange={(e) => setBoaPromptSuffix(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                disabled={loading}
+              />
+              <button
+                type="submit"
+                className="btn"
+                disabled={loading || boaPromptSuffix.length !== 5}
+                style={{ background: "#ff9f0a", color: "#111827", fontWeight: 700 }}
+              >
+                {loading ? "Verifying BOA..." : "⚡ Complete BOA Verification"}
+              </button>
+            </form>
+          )}
 
           {isQuotaExceeded && onOpenPlans && (
             <div style={{ margin: "10px 0 12px" }}>
@@ -1291,17 +1420,20 @@ export default function VerifyPaymentScreen({
               </div>
 
               {/* Party / Sender & Masked Receiver Rows */}
-              {String(result.provider || "").toUpperCase() === "AWASH" ? (
+              {["AWASH", "BOA"].includes(String(result.provider || "").toUpperCase()) ? (
                 <>
-                  {result.payerName && (
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "13px" }}>
+                  {(result.payerName || result.senderAccount) && (
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "13px", gap: "8px" }}>
                       <span className="text-muted">Sender / ላኪ:</span>
-                      <strong>{result.payerName}</strong>
+                      <strong style={{ textAlign: "right" }}>
+                        {result.payerName || "—"}
+                        {result.senderAccount ? ` (${result.senderAccount})` : ""}
+                      </strong>
                     </div>
                   )}
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "13px" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "13px", gap: "8px" }}>
                     <span className="text-muted">Receiver / ተቀባይ:</span>
-                    <strong>
+                    <strong style={{ textAlign: "right" }}>
                       {result.receivingAccount || "—"}
                       {result.receiverName ? ` (${result.receiverName})` : ""}
                     </strong>
