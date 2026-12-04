@@ -349,12 +349,14 @@ export async function verifyImage(file: File, expectedAmount?: number, provider?
 }
 
 /**
- * Direct PayProof API Verification for TELEBIRR RECEIPTS ONLY.
+ * Direct PayProof API Verification for TELEBIRR and AWASH receipts.
+ * Commercial Bank of Ethiopia (CBE) and Bank of Abyssinia (BOA) never use PayProof.
  */
 export async function verifyTelebirrReceiptPayProof(
   file: File,
   expectedAmount?: number,
-  onStage?: (stage: "reading" | "checking_bank") => void
+  onStage?: (stage: "reading" | "checking_bank") => void,
+  provider: "TELEBIRR" | "AWASH" = "TELEBIRR"
 ): Promise<VerificationResult> {
   const token = getToken();
   const formData = new FormData();
@@ -362,7 +364,7 @@ export async function verifyTelebirrReceiptPayProof(
   if (expectedAmount) {
     formData.append("expectedAmount", expectedAmount.toString());
   }
-  formData.append("provider", "TELEBIRR");
+  formData.append("provider", provider);
 
   const useStream = Boolean(onStage);
   const url = `${BASE_URL}/api/verify-receipt${useStream ? "?stream=1" : ""}`;
@@ -450,9 +452,10 @@ export async function verifyImageWithProgress(
   provider?: string,
   onStage?: (stage: "reading" | "checking_bank") => void
 ): Promise<VerificationResult> {
-  // If explicitly Telebirr, route through PayProof dedicated endpoint
-  if (provider && provider.toUpperCase() === "TELEBIRR") {
-    return verifyTelebirrReceiptPayProof(file, expectedAmount, onStage);
+  // If explicitly Telebirr or Awash, route through PayProof dedicated endpoint
+  const upperProvider = provider?.toUpperCase();
+  if (upperProvider === "TELEBIRR" || upperProvider === "AWASH") {
+    return verifyTelebirrReceiptPayProof(file, expectedAmount, onStage, upperProvider);
   }
 
   const token = getToken();
