@@ -7,16 +7,28 @@ interface LogoProps {
   badge?: boolean;
 }
 
-/**
- * Official Commercial Bank of Ethiopia (CBE) Brand Logo
- * Uses the user-provided official CBE gold spiral medallion emblem.
- */
-export function CbeLogo({ size = 24, className, style, badge = false }: LogoProps) {
+interface BrandImageLogoProps extends LogoProps {
+  src: string;
+  fallbackSrc: string;
+  alt: string;
+  circular?: boolean;
+}
+
+function BrandImageLogo({
+  src,
+  fallbackSrc,
+  alt,
+  circular = false,
+  size = 24,
+  className,
+  style,
+  badge = false,
+}: BrandImageLogoProps) {
   const dim = typeof size === "number" ? `${size}px` : size;
   const img = (
     <img
-      src="/images/cbe-logo.png"
-      alt="Commercial Bank of Ethiopia (CBE)"
+      src={src}
+      alt={alt}
       className={className}
       style={{
         width: dim,
@@ -25,12 +37,13 @@ export function CbeLogo({ size = 24, className, style, badge = false }: LogoProp
         display: "inline-block",
         verticalAlign: "middle",
         flexShrink: 0,
+        ...(circular ? { borderRadius: "50%" } : {}),
         ...style,
       }}
       onError={(e) => {
         const target = e.currentTarget;
-        if (!target.src.includes("original")) {
-          target.src = "/images/cbe-logo-original.png";
+        if (!target.src.endsWith(fallbackSrc)) {
+          target.src = fallbackSrc;
         }
       }}
     />
@@ -54,140 +67,65 @@ export function CbeLogo({ size = 24, className, style, badge = false }: LogoProp
   }
 
   return img;
+}
+
+/**
+ * Official Commercial Bank of Ethiopia (CBE) Brand Logo
+ * Uses the user-provided official CBE gold spiral medallion emblem.
+ */
+export function CbeLogo(props: LogoProps) {
+  return (
+    <BrandImageLogo
+      src="/images/cbe-logo.png"
+      fallbackSrc="/images/cbe-logo-original.png"
+      alt="Commercial Bank of Ethiopia (CBE)"
+      {...props}
+    />
+  );
 }
 
 /**
  * Official Telebirr Brand Logo
  * Uses the user-provided official Ethio Telecom / Telebirr blue emblem.
  */
-export function TelebirrLogo({ size = 24, className, style, badge = false }: LogoProps) {
-  const dim = typeof size === "number" ? `${size}px` : size;
-  const img = (
-    <img
+export function TelebirrLogo(props: LogoProps) {
+  return (
+    <BrandImageLogo
       src="/images/telebirr-logo.png"
+      fallbackSrc="/images/telebirr-logo-original.jpg"
       alt="Telebirr"
-      className={className}
-      style={{
-        width: dim,
-        height: dim,
-        objectFit: "contain",
-        display: "inline-block",
-        verticalAlign: "middle",
-        flexShrink: 0,
-        ...style,
-      }}
-      onError={(e) => {
-        const target = e.currentTarget;
-        if (!target.src.includes("original")) {
-          target.src = "/images/telebirr-logo-original.jpg";
-        }
-      }}
+      {...props}
     />
   );
-
-  if (badge) {
-    return (
-      <span
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "rgba(255, 255, 255, 0.08)",
-          borderRadius: "8px",
-          padding: "3px",
-        }}
-      >
-        {img}
-      </span>
-    );
-  }
-
-  return img;
 }
 
 /**
- * Awash Bank Brand Emblem
+ * Official Awash Bank Brand Emblem
  */
-export function AwashLogo({ size = 24, className, style, badge = false }: LogoProps) {
-  const dim = typeof size === "number" ? `${size}px` : size;
-  const svg = (
-    <svg
-      width={dim}
-      height={dim}
-      viewBox="0 0 32 32"
-      fill="none"
-      className={className}
-      style={{ display: "inline-block", verticalAlign: "middle", flexShrink: 0, ...style }}
-      aria-label="Awash Bank"
-    >
-      <rect x="2" y="2" width="28" height="28" rx="8" fill="#1e3a8a" stroke="#f59e0b" strokeWidth="2" />
-      <path d="M16 7L8.5 24H12.2L13.7 20.2H18.3L19.8 24H23.5L16 7ZM14.8 17.2L16 13.8L17.2 17.2H14.8Z" fill="#fbbf24" />
-    </svg>
+export function AwashLogo(props: LogoProps) {
+  return (
+    <BrandImageLogo
+      src="/images/awash-logo.png"
+      fallbackSrc="/images/awash-logo-original.jpg"
+      alt="Awash Bank"
+      circular
+      {...props}
+    />
   );
-
-  if (badge) {
-    return (
-      <span
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "rgba(255, 255, 255, 0.08)",
-          borderRadius: "8px",
-          padding: "3px",
-        }}
-      >
-        {svg}
-      </span>
-    );
-  }
-  return svg;
 }
 
 /**
- * Bank of Abyssinia (BOA) Brand Emblem (6-petal golden star)
+ * Official Bank of Abyssinia (BOA) Brand Emblem
  */
-export function BoaLogo({ size = 24, className, style, badge = false }: LogoProps) {
-  const dim = typeof size === "number" ? `${size}px` : size;
-  const svg = (
-    <svg
-      width={dim}
-      height={dim}
-      viewBox="0 0 32 32"
-      fill="none"
-      className={className}
-      style={{ display: "inline-block", verticalAlign: "middle", flexShrink: 0, ...style }}
-      aria-label="Bank of Abyssinia (BOA)"
-    >
-      <rect x="2" y="2" width="28" height="28" rx="8" fill="#1f1605" stroke="#eab308" strokeWidth="1.8" />
-      <g fill="#facc15" transform="translate(16 16)">
-        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" />
-        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" transform="rotate(60)" />
-        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" transform="rotate(120)" />
-        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" transform="rotate(180)" />
-        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" transform="rotate(240)" />
-        <polygon points="0,-10 2.6,-4.5 0,-1.2 -2.6,-4.5" transform="rotate(300)" />
-      </g>
-    </svg>
+export function BoaLogo(props: LogoProps) {
+  return (
+    <BrandImageLogo
+      src="/images/boa-logo.png"
+      fallbackSrc="/images/boa-logo-original.png"
+      alt="Bank of Abyssinia (BOA)"
+      {...props}
+    />
   );
-
-  if (badge) {
-    return (
-      <span
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "rgba(255, 255, 255, 0.08)",
-          borderRadius: "8px",
-          padding: "3px",
-        }}
-      >
-        {svg}
-      </span>
-    );
-  }
-  return svg;
 }
 
 /**
