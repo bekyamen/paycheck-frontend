@@ -51,9 +51,8 @@ const DEFAULT_ACCOUNTS: Array<{
 
 const TIER_RANK: Record<string, number> = {
   FREE: 0,
-  LITE: 1,
-  BASIC: 2,
-  BUSINESS: 3,
+  BASIC: 1,
+  BUSINESS: 2,
 };
 
 const PACK_META: Record<string, { label: string; labelAm: string; badge?: string }> = {
@@ -137,7 +136,7 @@ export default function PlansScreen({
       setCatalog(cat);
       setBalance(bal.balance);
       setRecentPayments(bal.recentPayments || []);
-      if (bal.balance.planCode === "FREE" || bal.balance.planCode === "LITE") {
+      if (bal.balance.planCode === "FREE") {
         setSelectedPlanCode("BASIC");
       } else {
         setSelectedPlanCode("BUSINESS");
@@ -838,10 +837,6 @@ export default function PlansScreen({
                     onClick={() => {
                       haptic("selection");
                       setSelectedCycle(item.c);
-                      // If Lite was selected and switching away from monthly, bump to Basic
-                      if (item.c !== 1 && selectedPlanCode === "LITE") {
-                        setSelectedPlanCode("BASIC");
-                      }
                     }}
                     style={{
                       padding: "8px 6px",

@@ -593,7 +593,7 @@ export interface PublicPlanOption {
 }
 
 export interface PublicPlan {
-  code: "FREE" | "LITE" | "BASIC" | "BUSINESS";
+  code: "FREE" | "BASIC" | "BUSINESS";
   name: string;
   nameAm: string;
   monthlyVerifications: number;
@@ -631,7 +631,7 @@ export interface ActivePackSummary {
 
 export interface QuotaBalanceSummary {
   organizationId: string;
-  planCode: "FREE" | "LITE" | "BASIC" | "BUSINESS";
+  planCode: "FREE" | "BASIC" | "BUSINESS";
   planName: string;
   planNameAm: string;
   billingCycleMonths: number;
@@ -692,7 +692,7 @@ export function getBillingBalance(): Promise<{
 }
 
 export function changeBillingPlan(payload: {
-  planCode: "FREE" | "LITE" | "BASIC" | "BUSINESS";
+  planCode: "FREE" | "BASIC" | "BUSINESS";
   billingCycleMonths?: 1 | 3 | 12;
 }): Promise<{
   ok: boolean;

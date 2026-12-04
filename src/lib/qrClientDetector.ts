@@ -61,6 +61,18 @@ function classifyQrPayload(raw: string): ClientQrScanResult {
       rawValue: trimmed,
     };
   }
+  if (
+    trimmed.length >= 64 &&
+    trimmed.length <= 512 &&
+    trimmed.length % 4 === 0 &&
+    /^[A-Za-z0-9+/]+={0,2}$/.test(trimmed)
+  ) {
+    return {
+      kind: "BOA",
+      caption: "Bank of Abyssinia receipt QR detected — tap Verify to check payment.",
+      rawValue: trimmed,
+    };
+  }
   if (/cbe\.com\.et|apps\.cbe|mbreceipt|\bFT[A-Z0-9]{8,16}\b/i.test(trimmed)) {
     return {
       kind: "CBE",
