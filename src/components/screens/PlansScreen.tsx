@@ -13,6 +13,7 @@ import {
   type UserProfile,
 } from "@/lib/api";
 import { haptic } from "@/lib/telegram";
+import { BankLogo } from "@/components/ui/BankLogos";
 
 export type PricingSubView = "overview" | "plans" | "checkout";
 
@@ -37,14 +38,15 @@ interface CheckoutSession {
   accounts?: Array<{ provider: "CBE" | "TELEBIRR"; accountNumber: string; accountHolderName: string }>;
 }
 
-const DEFAULT_ACCOUNTS: Array<{
-  provider: "CBE" | "TELEBIRR";
+const DEFAULT_CBE_ACCOUNT: {
+  provider: "CBE";
   accountNumber: string;
   accountHolderName: string;
-}> = [
-  { provider: "CBE", accountNumber: "1000299949374", accountHolderName: "Bereket Terefe" },
-  { provider: "TELEBIRR", accountNumber: "0940395625", accountHolderName: "Bereket Terefe" },
-];
+} = {
+  provider: "CBE",
+  accountNumber: "1000299949374",
+  accountHolderName: "Bereket Terefe",
+};
 
 const TIER_RANK: Record<string, number> = {
   FREE: 0,
@@ -107,10 +109,8 @@ export default function PlansScreen({
   const [selectedPlanCode, setSelectedPlanCode] = useState<string>("BASIC");
   const [schedulingPlan, setSchedulingPlan] = useState(false);
 
-  // Checkout sub-view state
+  // Checkout sub-view state (CBE only)
   const [checkout, setCheckout] = useState<CheckoutSession | null>(null);
-  const [payProvider, setPayProvider] = useState<"CBE" | "TELEBIRR" | "">("");
-  const [providerError, setProviderError] = useState("");
   const [proofText, setProofText] = useState("");
   const [startingCheckout, setStartingCheckout] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -190,8 +190,6 @@ export default function PlansScreen({
         purchaseIntentId: intentRes.intent.id,
         accounts: intentRes.accounts,
       });
-      setPayProvider("");
-      setProviderError("");
       setProofText("");
       setView("checkout");
     } catch (err: unknown) {
@@ -253,18 +251,11 @@ export default function PlansScreen({
   async function handleVerifyPayment(e: React.FormEvent) {
     e.preventDefault();
     if (!checkout) return;
-    if (!payProvider) {
-      const msg = lang === "am" ? "እባክዎ መጀመሪያ የክፍያ አቅራቢ ይምረጡ።" : "Please select a provider";
-      setProviderError(msg);
-      showToast(msg, "error");
-      return;
-    }
-    setProviderError("");
     if (proofText.trim().length < 6) {
       showToast(
         lang === "am"
-          ? "እባክዎ የማረጋገጫ ቁጥሩን ወይም SMS ያስገቡ።"
-          : "Paste the confirmation SMS or type the reference number.",
+          ? "እባክዎ የCBE ማረጋገጫ ቁጥሩን ወይም SMS ያስገቡ።"
+          : "Paste the CBE confirmation SMS or type the FT reference number.",
         "error"
       );
       return;
@@ -277,7 +268,7 @@ export default function PlansScreen({
         kind: checkout.kind,
         targetCode: checkout.targetCode,
         billingCycleMonths: checkout.billingCycleMonths,
-        provider: payProvider,
+        provider: "CBE",
         proofText: proofText.trim(),
         purchaseIntentId: checkout.purchaseIntentId,
       });
@@ -341,18 +332,15 @@ export default function PlansScreen({
     }
   }
 
-  // Active receiving accounts for Step 2 of checkout
+  // Active receiving CBE account for checkout
   const accountsPool =
     checkout?.accounts && checkout.accounts.length > 0
       ? checkout.accounts
       : catalog?.paymentAccounts && catalog.paymentAccounts.length > 0
       ? catalog.paymentAccounts
-      : DEFAULT_ACCOUNTS;
-  const activeAccount = payProvider
-    ? accountsPool.find((a) => a.provider === payProvider) ??
-      DEFAULT_ACCOUNTS.find((a) => a.provider === payProvider) ??
-      null
-    : null;
+      : [DEFAULT_CBE_ACCOUNT];
+  const activeAccount =
+    accountsPool.find((a) => a.provider === "CBE") ?? DEFAULT_CBE_ACCOUNT;
 
   // Derived quota bar stats
   const planRemaining = balance?.planRemaining ?? 0;
@@ -948,7 +936,7 @@ export default function PlansScreen({
             )}
 
             <form onSubmit={handleVerifyPayment} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-              {/* Step 1: How did you pay? */}
+              {/* Step 1: Send the payment (CBE only) */}
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
                   <span
@@ -968,38 +956,76 @@ export default function PlansScreen({
                     1
                   </span>
                   <span style={{ fontSize: "15px", fontWeight: 700, color: "#f8fafc" }}>
-                    {lang === "am" ? "በምን ከፈሉ?" : "How did you pay?"}
+                    {lang === "am" ? "ክፍያውን በCBE ይላኩ" : "Send the payment via CBE"}
                   </span>
                 </div>
 
-                <label htmlFor="checkout-provider" style={{ display: "none" }}>
-                  {lang === "am" ? "የክፍያ አቅራቢ" : "Payment provider"}
-                </label>
-                <select
-                  id="checkout-provider"
-                  className={`form-input form-select ${providerError ? "error" : ""}`}
-                  value={payProvider}
-                  onChange={(e) => {
-                    haptic("selection");
-                    setPayProvider(e.target.value as "CBE" | "TELEBIRR" | "");
-                    setProviderError("");
+                <div
+                  className="card"
+                  style={{
+                    padding: "14px 16px",
+                    borderRadius: "14px",
+                    background: "rgba(13, 21, 39, 0.82)",
+                    border: "1px solid rgba(255,255,255,0.1)",
                   }}
-                  disabled={submitting}
                 >
-                  <option value="">
-                    {lang === "am" ? "እባክዎ አቅራቢ ይምረጡ" : "Please select a provider"}
-                  </option>
-                  <option value="CBE">Commercial Bank of Ethiopia (CBE)</option>
-                  <option value="TELEBIRR">Telebirr</option>
-                </select>
-                {providerError && (
-                  <div style={{ color: "#f87171", fontSize: "12.5px", fontWeight: 600, marginTop: "6px" }}>
-                    {providerError}
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+                    <BankLogo bank="CBE" size={22} />
+                    <span style={{ fontSize: "13px", fontWeight: 700, color: "#f8fafc" }}>
+                      Commercial Bank of Ethiopia (CBE)
+                    </span>
                   </div>
-                )}
+
+                  <div style={{ fontSize: "12.5px", color: "#94a3b8", marginBottom: "8px" }}>
+                    {lang === "am"
+                      ? `ትክክለኛውን ${checkout.priceEtb.toLocaleString()} ETB ወደዚህ CBE ሂሳብ ይላኩ`
+                      : `Send exactly ${checkout.priceEtb.toLocaleString()} ETB to`}
+                  </div>
+
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
+                    <div>
+                      <div style={{ fontSize: "15.5px", fontWeight: 800, color: "#f8fafc" }}>
+                        {activeAccount.accountHolderName}
+                      </div>
+                      <div style={{ fontSize: "14.5px", color: "#34d399", fontWeight: 700, marginTop: "2px", fontFamily: "monospace" }}>
+                        {activeAccount.accountNumber}
+                      </div>
+                      <div style={{ fontSize: "11.5px", color: "#94a3b8", marginTop: "2px" }}>
+                        Commercial Bank of Ethiopia (CBE)
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleCopy(activeAccount.accountNumber, activeAccount.provider)}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: "10px",
+                        background: "rgba(255,255,255,0.06)",
+                        border: "1px solid rgba(255,255,255,0.14)",
+                        color: copiedKey === activeAccount.provider ? "#34d399" : "#f8fafc",
+                        fontSize: "13px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {copiedKey === activeAccount.provider ? "✓ Copied" : "📋 Copy"}
+                    </button>
+                  </div>
+
+                  <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "10px" }}>
+                    {lang === "am"
+                      ? "ክፍያዎች በCBE ብቻ ይቀበላሉ። ወደዚህ ሂሳብ ብቻ ይላኩ።"
+                      : "Payments are accepted via CBE only. Transfers to any other account cannot be verified."}
+                  </div>
+                </div>
               </div>
 
-              {/* Step 2: Send the payment (Dynamic selected account + Copy) */}
+              {/* Step 2: Submit your CBE proof */}
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
                   <span
@@ -1019,107 +1045,7 @@ export default function PlansScreen({
                     2
                   </span>
                   <span style={{ fontSize: "15px", fontWeight: 700, color: "#f8fafc" }}>
-                    {lang === "am" ? "ክፍያውን ይላኩ" : "Send the payment"}
-                  </span>
-                </div>
-
-                {activeAccount ? (
-                  <div
-                    className="card"
-                    style={{
-                      padding: "14px 16px",
-                      borderRadius: "14px",
-                      background: "rgba(13, 21, 39, 0.82)",
-                      border: "1px solid rgba(255,255,255,0.1)",
-                    }}
-                  >
-                    <div style={{ fontSize: "12.5px", color: "#94a3b8", marginBottom: "8px" }}>
-                      {lang === "am"
-                        ? `ትክክለኛውን ${checkout.priceEtb.toLocaleString()} ETB ወደዚህ ይላኩ`
-                        : `Send exactly ${checkout.priceEtb.toLocaleString()} ETB to`}
-                    </div>
-
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
-                      <div>
-                        <div style={{ fontSize: "15.5px", fontWeight: 800, color: "#f8fafc" }}>
-                          {activeAccount.accountHolderName}
-                        </div>
-                        <div style={{ fontSize: "14.5px", color: "#34d399", fontWeight: 700, marginTop: "2px", fontFamily: "monospace" }}>
-                          {activeAccount.accountNumber}
-                        </div>
-                        <div style={{ fontSize: "11.5px", color: "#94a3b8", marginTop: "2px" }}>
-                          {payProvider === "CBE"
-                            ? "Commercial Bank of Ethiopia (CBE)"
-                            : "Telebirr"}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy(activeAccount.accountNumber, activeAccount.provider)}
-                        style={{
-                          padding: "8px 14px",
-                          borderRadius: "10px",
-                          background: "rgba(255,255,255,0.06)",
-                          border: "1px solid rgba(255,255,255,0.14)",
-                          color: copiedKey === activeAccount.provider ? "#34d399" : "#f8fafc",
-                          fontSize: "13px",
-                          fontWeight: 700,
-                          cursor: "pointer",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "6px",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {copiedKey === activeAccount.provider ? "✓ Copied" : "📋 Copy"}
-                      </button>
-                    </div>
-
-                    <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "10px" }}>
-                      Pay to one of our official accounts only. Payments sent to any other account cannot be verified.
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className="card"
-                    style={{
-                      padding: "14px 16px",
-                      borderRadius: "14px",
-                      background: "rgba(13, 21, 39, 0.55)",
-                      border: "1px dashed rgba(255,255,255,0.16)",
-                      fontSize: "13px",
-                      color: "#94a3b8",
-                    }}
-                  >
-                    {lang === "am"
-                      ? "የመክፈያ ሂሳብ ዝርዝር ለማየት እባክዎ ከላይ አቅራቢ (CBE ወይም Telebirr) ይምረጡ።"
-                      : "Please select a provider above to see the payment account details."}
-                  </div>
-                )}
-              </div>
-
-              {/* Step 3: Submit your proof */}
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
-                  <span
-                    style={{
-                      width: "24px",
-                      height: "24px",
-                      borderRadius: "50%",
-                      background: "rgba(16, 185, 129, 0.2)",
-                      color: "#34d399",
-                      fontSize: "12.5px",
-                      fontWeight: 800,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    3
-                  </span>
-                  <span style={{ fontSize: "15px", fontWeight: 700, color: "#f8fafc" }}>
-                    {lang === "am" ? "ማረጋገጫዎን ያስገቡ" : "Submit your proof"}
+                    {lang === "am" ? "የCBE ማረጋገጫዎን ያስገቡ" : "Submit your CBE proof"}
                   </span>
                 </div>
 
@@ -1141,7 +1067,7 @@ export default function PlansScreen({
                     }}
                   >
                     <span style={{ fontSize: "13px", color: "#cbd5e1", fontWeight: 600 }}>
-                      {lang === "am" ? "የማጣቀሻ ቁጥር ወይም የማረጋገጫ SMS" : "Reference number or confirmation SMS"}
+                      {lang === "am" ? "የCBE ማጣቀሻ ቁጥር ወይም የማረጋገጫ SMS" : "CBE reference number or confirmation SMS"}
                     </span>
                     <button
                       type="button"
@@ -1166,8 +1092,8 @@ export default function PlansScreen({
                     rows={3}
                     placeholder={
                       lang === "am"
-                        ? "SMS ይለጥፉ ወይም የግብይት መለያ ቁጥር ያስገቡ"
-                        : "Paste the SMS or type the reference number"
+                        ? "የCBE SMS ይለጥፉ ወይም FT ቁጥር ያስገቡ"
+                        : "Paste the CBE confirmation SMS or type the FT reference number"
                     }
                     value={proofText}
                     onChange={(e) => setProofText(e.target.value)}
