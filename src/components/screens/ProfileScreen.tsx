@@ -325,7 +325,7 @@ export default function ProfileScreen({ user, onLogout, onNavigate, showToast }:
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
               <button
                 type="button"
-                onClick={() => openPricingView("topup")}
+                onClick={() => openPricingView("plans")}
                 style={{
                   padding: "10px 12px",
                   borderRadius: "11px",

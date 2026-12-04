@@ -9,13 +9,12 @@ import {
   type BillingCatalog,
   type BillingPaymentSummary,
   type PublicPlan,
-  type PublicTopupPack,
   type QuotaBalanceSummary,
   type UserProfile,
 } from "@/lib/api";
 import { haptic } from "@/lib/telegram";
 
-export type PricingSubView = "overview" | "plans" | "topup" | "checkout";
+export type PricingSubView = "overview" | "plans" | "checkout";
 
 interface PlansScreenProps {
   user: UserProfile;
@@ -26,7 +25,7 @@ interface PlansScreenProps {
 }
 
 interface CheckoutSession {
-  returnTo: "overview" | "plans" | "topup";
+  returnTo: "overview" | "plans";
   kind: "SUBSCRIPTION" | "TOPUP_PACK";
   targetCode: string;
   title: string;
@@ -34,8 +33,6 @@ interface CheckoutSession {
   priceEtb: number;
   billingCycleMonths?: 1 | 3 | 12;
   purchaseIntentId?: string;
-  shortfallEtb?: number;
-  paidEtb?: number;
   pendingInfo?: string;
   accounts?: Array<{ provider: "CBE" | "TELEBIRR"; accountNumber: string; accountHolderName: string }>;
 }
@@ -53,12 +50,6 @@ const TIER_RANK: Record<string, number> = {
   FREE: 0,
   BASIC: 1,
   BUSINESS: 2,
-};
-
-const PACK_META: Record<string, { label: string; labelAm: string; badge?: string }> = {
-  PACK_250: { label: "Starter", labelAm: "መጀመሪያ" },
-  PACK_500: { label: "Standard", labelAm: "መደበኛ", badge: "Popular" },
-  PACK_1000: { label: "Best value", labelAm: "ምርጥ ዋጋ" },
 };
 
 function formatResetDate(iso: string): string {
@@ -105,7 +96,7 @@ export default function PlansScreen({
   embedded = false,
 }: PlansScreenProps) {
   const [lang, setLang] = useState<"en" | "am">("en");
-  const [view, setView] = useState<PricingSubView>(initialView);
+  const [view, setView] = useState<PricingSubView>(initialView === "topup" ? "plans" : initialView);
   const [catalog, setCatalog] = useState<BillingCatalog | null>(null);
   const [balance, setBalance] = useState<QuotaBalanceSummary | null>(null);
   const [recentPayments, setRecentPayments] = useState<BillingPaymentSummary[]>([]);
@@ -115,9 +106,6 @@ export default function PlansScreen({
   const [selectedCycle, setSelectedCycle] = useState<1 | 3 | 12>(1);
   const [selectedPlanCode, setSelectedPlanCode] = useState<string>("BASIC");
   const [schedulingPlan, setSchedulingPlan] = useState(false);
-
-  // Top-up sub-view state
-  const [selectedPackCode, setSelectedPackCode] = useState<string>("PACK_500");
 
   // Checkout sub-view state
   const [checkout, setCheckout] = useState<CheckoutSession | null>(null);
@@ -262,47 +250,6 @@ export default function PlansScreen({
     });
   }
 
-  async function handleTopupContinue() {
-    if (!catalog) return;
-    const pack = catalog.packs.find((p) => p.code === selectedPackCode) ?? catalog.packs[1] ?? catalog.packs[0];
-    if (!pack) return;
-
-    await beginCheckout({
-      returnTo: "topup",
-      kind: "TOPUP_PACK",
-      targetCode: pack.code,
-      title: `${pack.verifications.toLocaleString()} verifications`,
-      subtitle:
-        lang === "am"
-          ? `ቶፕ-አፕ · ${pack.verifications.toLocaleString()} ማረጋገጫዎች`
-          : `Top-up · ${pack.verifications.toLocaleString()} verifications`,
-      priceEtb: pack.priceEtb,
-    });
-  }
-
-  async function handleResumeUnderpaid(payment: BillingPaymentSummary) {
-    if (!payment.purchaseIntentId) return;
-    const paid = payment.amountEtb || 0;
-    const required = payment.requiredAmountEtb || paid;
-    const shortfall = Math.max(0, required - paid);
-    setCheckout({
-      returnTo: "overview",
-      kind: payment.kind === "TOPUP_PACK" ? "TOPUP_PACK" : "SUBSCRIPTION",
-      targetCode: payment.targetCode,
-      title: payment.targetCode,
-      subtitle: `${payment.targetCode} · Remaining balance`,
-      priceEtb: required,
-      paidEtb: paid,
-      shortfallEtb: shortfall,
-      billingCycleMonths: (payment.billingCycleMonths as 1 | 3 | 12) || 1,
-      purchaseIntentId: payment.purchaseIntentId,
-    });
-    setPayProvider("");
-    setProviderError("");
-    setProofText("");
-    setView("checkout");
-  }
-
   async function handleVerifyPayment(e: React.FormEvent) {
     e.preventDefault();
     if (!checkout) return;
@@ -359,22 +306,8 @@ export default function PlansScreen({
       const errAny = err as Error & {
         data?: {
           code?: string;
-          shortfallEtb?: number;
-          paidEtb?: number;
-          purchaseIntentId?: string;
         };
       };
-      if (errAny.data?.code === "UNDERPAID") {
-        setProofText("");
-        setCheckout({
-          ...checkout,
-          purchaseIntentId: errAny.data.purchaseIntentId || checkout.purchaseIntentId,
-          shortfallEtb: errAny.data.shortfallEtb,
-          paidEtb: errAny.data.paidEtb,
-          pendingInfo: undefined,
-        });
-        void loadData();
-      }
       showToast(errAny.message || "Could not verify payment", "error");
     } finally {
       setSubmitting(false);
@@ -701,7 +634,7 @@ export default function PlansScreen({
                 style={greenBtnStyle}
                 onClick={() => {
                   haptic("selection");
-                  setView("topup");
+                  setView("plans");
                 }}
               >
                 {lang === "am" ? "ቶፕ-አፕ ይግዙ" : "Top up"}
@@ -760,25 +693,6 @@ export default function PlansScreen({
                           <div style={{ fontSize: "12px", color: "#94a3b8" }}>
                             {p.amountEtb.toLocaleString()} ETB · {p.txnReference} · {formatPaymentDate(p.createdAt)}
                           </div>
-                          {p.status === "UNDERPAID" && p.purchaseIntentId && (
-                            <button
-                              type="button"
-                              onClick={() => void handleResumeUnderpaid(p)}
-                              style={{
-                                marginTop: "4px",
-                                padding: "2px 8px",
-                                borderRadius: "6px",
-                                background: "rgba(245, 158, 11, 0.16)",
-                                border: "1px solid rgba(245, 158, 11, 0.4)",
-                                color: "#fcd34d",
-                                fontSize: "11px",
-                                fontWeight: 700,
-                                cursor: "pointer",
-                              }}
-                            >
-                              Complete remaining payment →
-                            </button>
-                          )}
                         </div>
                         <span
                           style={{
@@ -1006,149 +920,13 @@ export default function PlansScreen({
           </>
         )}
 
-        {/* ── VIEW 3: TOP UP (Screenshot 3) ─────────────────────────────── */}
-        {view === "topup" && catalog && (
-          <>
-            {renderTopBar(
-              lang === "am" ? "ቶፕ-አፕ" : "Top up",
-              orgTitle,
-              () => setView("overview")
-            )}
-
-            <p style={{ fontSize: "13.5px", color: "#94a3b8", marginBottom: "14px" }}>
-              {lang === "am"
-                ? "በማንኛውም ጊዜ ተጨማሪ ማረጋገጫ ይጨምሩ። ዝቅተኛው ቶፕ-አፕ 250 ETB ነው።"
-                : "Add verifications any time. Minimum top-up is 250 ETB."}
-            </p>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "14px" }}>
-              {catalog.packs.map((pack: PublicTopupPack) => {
-                const isSelected = selectedPackCode === pack.code;
-                const meta = PACK_META[pack.code] || { label: pack.name, labelAm: pack.nameAm };
-
-                return (
-                  <button
-                    key={pack.code}
-                    type="button"
-                    onClick={() => {
-                      haptic("selection");
-                      setSelectedPackCode(pack.code);
-                    }}
-                    style={{
-                      width: "100%",
-                      textAlign: "left",
-                      padding: "15px 16px",
-                      borderRadius: "16px",
-                      background: isSelected ? "rgba(16, 185, 129, 0.08)" : "rgba(13, 21, 39, 0.78)",
-                      border: isSelected
-                        ? "2px solid #10b981"
-                        : "1px solid rgba(255,255,255,0.1)",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: "12px",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                        <span style={{ fontSize: "16px", fontWeight: 700, color: "#f8fafc" }}>
-                          {pack.verifications.toLocaleString()}{" "}
-                          {lang === "am" ? "ማረጋገጫዎች" : "verifications"}
-                        </span>
-                        {meta.badge && (
-                          <span
-                            style={{
-                              padding: "2px 8px",
-                              borderRadius: "999px",
-                              background: "rgba(16, 185, 129, 0.2)",
-                              color: "#34d399",
-                              fontSize: "11px",
-                              fontWeight: 700,
-                            }}
-                          >
-                            {meta.badge}
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: "13px", color: "#94a3b8", marginTop: "3px" }}>
-                        {lang === "am" ? meta.labelAm : meta.label}
-                      </div>
-                    </div>
-
-                    <div style={{ fontSize: "16px", fontWeight: 800, color: "#ffffff", flexShrink: 0 }}>
-                      {pack.priceEtb.toLocaleString()} ETB
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: "8px",
-                fontSize: "13px",
-                color: "#94a3b8",
-                marginBottom: "22px",
-              }}
-            >
-              <span style={{ color: "#34d399", fontWeight: 800 }}>✓</span>
-              <span>
-                {lang === "am"
-                  ? `ለ ${catalog.expiryMonths} ወራት ያገለግላል። ያልተሳኩ ማረጋገጫዎች ክሬዲት አይቀንሱም።`
-                  : `Valid for ${catalog.expiryMonths} months. Failed checks never use a verification.`}
-              </span>
-            </div>
-
-            {(() => {
-              const selPack = catalog.packs.find((p) => p.code === selectedPackCode) ?? catalog.packs[0];
-              if (!selPack) return null;
-              return (
-                <button
-                  type="button"
-                  disabled={startingCheckout}
-                  onClick={() => void handleTopupContinue()}
-                  style={{ ...greenBtnStyle, opacity: startingCheckout ? 0.6 : 1 }}
-                >
-                  {startingCheckout
-                    ? "Preparing..."
-                    : lang === "am"
-                    ? `${selPack.priceEtb.toLocaleString()} ETB ይክፈሉ`
-                    : `Pay ${selPack.priceEtb.toLocaleString()} ETB`}
-                </button>
-              );
-            })()}
-          </>
-        )}
-
-        {/* ── VIEW 4: STEP-BY-STEP CHECKOUT (Screenshot 4) ──────────────── */}
+        {/* ── VIEW 3: STEP-BY-STEP CHECKOUT ──────────────────────────────── */}
         {view === "checkout" && checkout && (
           <>
             {renderTopBar(
-              `${lang === "am" ? "ክፍያ" : "Pay"} ${(checkout.shortfallEtb ?? checkout.priceEtb).toLocaleString()} ETB`,
+              `${lang === "am" ? "ክፍያ" : "Pay"} ${checkout.priceEtb.toLocaleString()} ETB`,
               checkout.subtitle,
               () => setView(checkout.returnTo)
-            )}
-
-            {/* Underpayment Shortfall Banner */}
-            {checkout.shortfallEtb !== undefined && checkout.shortfallEtb > 0 && (
-              <div
-                style={{
-                  marginBottom: "14px",
-                  padding: "12px 14px",
-                  borderRadius: "12px",
-                  background: "rgba(245, 158, 11, 0.14)",
-                  border: "1px solid rgba(245, 158, 11, 0.4)",
-                  fontSize: "13px",
-                  color: "#fcd34d",
-                  lineHeight: 1.45,
-                }}
-              >
-                Partial payment verified ({checkout.paidEtb ?? 0} ETB). Pay the remaining{" "}
-                <strong>{checkout.shortfallEtb.toLocaleString()} ETB</strong> below and submit your second reference.
-              </div>
             )}
 
             {/* Pending Verification Banner */}
@@ -1257,8 +1035,8 @@ export default function PlansScreen({
                   >
                     <div style={{ fontSize: "12.5px", color: "#94a3b8", marginBottom: "8px" }}>
                       {lang === "am"
-                        ? `ትክክለኛውን ${(checkout.shortfallEtb ?? checkout.priceEtb).toLocaleString()} ETB ወደዚህ ይላኩ`
-                        : `Send exactly ${(checkout.shortfallEtb ?? checkout.priceEtb).toLocaleString()} ETB to`}
+                        ? `ትክክለኛውን ${checkout.priceEtb.toLocaleString()} ETB ወደዚህ ይላኩ`
+                        : `Send exactly ${checkout.priceEtb.toLocaleString()} ETB to`}
                     </div>
 
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
