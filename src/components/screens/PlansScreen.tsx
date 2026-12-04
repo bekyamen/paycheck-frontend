@@ -35,6 +35,7 @@ interface CheckoutSession {
   billingCycleMonths?: 1 | 3 | 12;
   purchaseIntentId?: string;
   pendingInfo?: string;
+  errorInfo?: string;
   accounts?: Array<{ provider: "CBE" | "TELEBIRR"; accountNumber: string; accountHolderName: string }>;
 }
 
@@ -262,6 +263,7 @@ export default function PlansScreen({
     }
 
     setSubmitting(true);
+    setCheckout((prev) => (prev ? { ...prev, errorInfo: undefined, pendingInfo: undefined } : prev));
     haptic("selection");
     try {
       const res = await submitBillingPayment({
@@ -275,7 +277,7 @@ export default function PlansScreen({
 
       if (res.pending || res.code === "PAYMENT_PENDING") {
         haptic("selection");
-        setCheckout({ ...checkout, pendingInfo: res.message });
+        setCheckout({ ...checkout, pendingInfo: res.message, errorInfo: undefined });
         showToast(res.message || "Saved as pending. We will retry automatically.", "info");
         void loadData();
         return;
@@ -299,7 +301,9 @@ export default function PlansScreen({
           code?: string;
         };
       };
-      showToast(errAny.message || "Could not verify payment", "error");
+      const errMsg = errAny.message || "Could not verify payment";
+      setCheckout((prev) => (prev ? { ...prev, errorInfo: errMsg, pendingInfo: undefined } : prev));
+      showToast(errMsg, "error");
     } finally {
       setSubmitting(false);
     }
@@ -932,6 +936,45 @@ export default function PlansScreen({
                 }}
               >
                 ⏳ {checkout.pendingInfo}
+              </div>
+            )}
+
+            {/* Payment Rejection / Status Alert Banner */}
+            {checkout.errorInfo && (
+              <div
+                role="alert"
+                style={{
+                  marginBottom: "14px",
+                  padding: "12px 14px",
+                  borderRadius: "12px",
+                  background: "rgba(239, 68, 68, 0.14)",
+                  border: "1px solid rgba(248, 113, 113, 0.55)",
+                  fontSize: "13.5px",
+                  color: "#fecaca",
+                  lineHeight: 1.45,
+                  display: "flex",
+                  alignItems: "flex-start",
+                  justifyContent: "space-between",
+                  gap: "10px",
+                }}
+              >
+                <span>✕ {checkout.errorInfo}</span>
+                <button
+                  type="button"
+                  aria-label="Dismiss payment status message"
+                  onClick={() => setCheckout((prev) => (prev ? { ...prev, errorInfo: undefined } : prev))}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    color: "#fecaca",
+                    fontSize: "13px",
+                    cursor: "pointer",
+                    padding: "2px 4px",
+                    flexShrink: 0,
+                  }}
+                >
+                  ✕
+                </button>
               </div>
             )}
 
