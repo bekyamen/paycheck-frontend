@@ -12,8 +12,10 @@ interface SettingsScreenProps {
 
 const BANKS = [
   { value: "CBE", label: "CBE (Commercial Bank of Ethiopia)", icon: "🏦", placeholder: "1000123456789" },
+  { value: "CBE_BIRR", label: "CBE Birr", icon: "📱", placeholder: "0912345678" },
   { value: "TELEBIRR", label: "Telebirr", icon: "📱", placeholder: "0912345678" },
   { value: "AWASH", label: "Awash Bank (Beta)", icon: "🏦", placeholder: "01320123456500" },
+  { value: "DASHEN", label: "Dashen Bank", icon: "🏦", placeholder: "5001234567890" },
   { value: "BOA", label: "Bank of Abyssinia (BOA)", icon: "🏦", placeholder: "100012345618" },
 ];
 
@@ -80,6 +82,10 @@ function ReceivingAccountItem({ account }: { account: BankAccount }) {
             ? "Telebirr Wallet"
             : account.bankName === "AWASH"
             ? "Awash Bank Account"
+            : account.bankName === "DASHEN"
+            ? "Dashen Bank Account"
+            : account.bankName === "CBE_BIRR"
+            ? "CBE Birr Wallet"
             : account.bankName === "BOA"
             ? "Bank of Abyssinia Account"
             : "CBE Account"}
@@ -169,7 +175,11 @@ export default function SettingsScreen({ user, showToast }: SettingsScreenProps)
       setFormError("Enter a valid Telebirr phone number (e.g. 0912345678).");
       return;
     }
-    if ((bank === "CBE" || bank === "AWASH") && accountNumber.trim().length < 10) {
+    if (bank === "CBE_BIRR" && !/^0[79]\d{8}$/.test(accountNumber.trim()) && accountNumber.trim().length < 5) {
+      setFormError("Enter a valid CBE Birr phone number or account number.");
+      return;
+    }
+    if ((bank === "CBE" || bank === "AWASH" || bank === "DASHEN") && accountNumber.trim().length < 10) {
       setFormError(`Enter a valid ${bank} account number (at least 10 digits).`);
       return;
     }

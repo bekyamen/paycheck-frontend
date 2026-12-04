@@ -10,7 +10,7 @@ import {
   toggleAccount,
 } from "@/lib/api";
 import { haptic } from "@/lib/telegram";
-import { CbeLogo, TelebirrLogo, AwashLogo, BoaLogo, BankLogo } from "@/components/ui/BankLogos";
+import { CbeLogo, CbeBirrLogo, TelebirrLogo, AwashLogo, DashenLogo, BoaLogo, BankLogo } from "@/components/ui/BankLogos";
 
 interface AccountsScreenProps {
   user: UserProfile;
@@ -19,8 +19,10 @@ interface AccountsScreenProps {
 
 const BANKS = [
   { value: "CBE", label: "Commercial Bank of Ethiopia (CBE)", icon: "🏦" },
+  { value: "CBE_BIRR", label: "CBE Birr", icon: "📱" },
   { value: "TELEBIRR", label: "Telebirr", icon: "📱" },
   { value: "AWASH", label: "Awash Bank (Beta)", icon: "🏦" },
+  { value: "DASHEN", label: "Dashen Bank", icon: "🏦" },
   { value: "BOA", label: "Bank of Abyssinia (BOA)", icon: "🏦" },
 ];
 
@@ -32,14 +34,18 @@ type ModalState =
 export default function AccountsScreen({ user, showToast }: AccountsScreenProps) {
   const [groupedAccounts, setGroupedAccounts] = useState<{
     CBE: BankAccount[];
+    CBE_BIRR: BankAccount[];
     TELEBIRR: BankAccount[];
     AWASH: BankAccount[];
+    DASHEN: BankAccount[];
     BOA: BankAccount[];
     [k: string]: BankAccount[];
   }>({
     CBE: [],
+    CBE_BIRR: [],
     TELEBIRR: [],
     AWASH: [],
+    DASHEN: [],
     BOA: [],
   });
   const [allAccounts, setAllAccounts] = useState<BankAccount[]>([]);
@@ -68,8 +74,10 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
       setAllAccounts(data.accounts);
       setGroupedAccounts({
         CBE: data.grouped.CBE || [],
+        CBE_BIRR: data.grouped.CBE_BIRR || [],
         TELEBIRR: data.grouped.TELEBIRR || [],
         AWASH: data.grouped.AWASH || [],
+        DASHEN: data.grouped.DASHEN || [],
         BOA: data.grouped.BOA || [],
       });
     } catch (err: any) {
@@ -256,10 +264,14 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
                   ? "13-Digit Account Number"
                   : addBank === "AWASH"
                   ? "Awash Account Number (10–16 digits)"
+                  : addBank === "DASHEN"
+                  ? "Dashen Account or Phone Number"
                   : addBank === "BOA"
                   ? "BOA Account Number (6–16 digits)"
                   : addBank === "TELEBIRR"
                   ? "Telebirr Mobile Phone Number"
+                  : addBank === "CBE_BIRR"
+                  ? "CBE Birr Mobile or Account Number"
                   : "Account Number / Phone Number"}
               </label>
               <input
@@ -271,9 +283,11 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
                     ? "1000123456789"
                     : addBank === "AWASH"
                     ? "01320123456500"
+                    : addBank === "DASHEN"
+                    ? "5001234567890"
                     : addBank === "BOA"
                     ? "100012345618"
-                    : addBank === "TELEBIRR"
+                    : addBank === "TELEBIRR" || addBank === "CBE_BIRR"
                     ? "0912345678"
                     : "Select a provider first"
                 }
@@ -415,6 +429,70 @@ export default function AccountsScreen({ user, showToast }: AccountsScreenProps)
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                   {groupedAccounts.AWASH?.map((acc) => (
+                    <AccountItemCard
+                      key={acc.id}
+                      account={acc}
+                      onToggle={() => handleToggle(acc)}
+                      onEdit={() => {
+                        setEditHolder(acc.accountHolderName);
+                        setModal({ type: "edit", account: acc });
+                      }}
+                      onDelete={() => setModal({ type: "delete", account: acc })}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* DASHEN GROUP */}
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+                <DashenLogo size={22} />
+                <h3 style={{ fontSize: "16px", fontWeight: 700 }}>Dashen Bank Accounts</h3>
+                <span className="badge" style={{ marginLeft: "auto", fontSize: "11px" }}>
+                  {groupedAccounts.DASHEN?.length || 0}
+                </span>
+              </div>
+
+              {groupedAccounts.DASHEN?.length === 0 ? (
+                <div className="card" style={{ padding: "16px", textAlign: "center", color: "var(--tg-theme-hint-color)" }}>
+                  No Dashen Bank accounts added.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {groupedAccounts.DASHEN?.map((acc) => (
+                    <AccountItemCard
+                      key={acc.id}
+                      account={acc}
+                      onToggle={() => handleToggle(acc)}
+                      onEdit={() => {
+                        setEditHolder(acc.accountHolderName);
+                        setModal({ type: "edit", account: acc });
+                      }}
+                      onDelete={() => setModal({ type: "delete", account: acc })}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* CBE BIRR GROUP */}
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+                <CbeBirrLogo size={22} />
+                <h3 style={{ fontSize: "16px", fontWeight: 700 }}>CBE Birr Accounts</h3>
+                <span className="badge" style={{ marginLeft: "auto", fontSize: "11px" }}>
+                  {groupedAccounts.CBE_BIRR?.length || 0}
+                </span>
+              </div>
+
+              {groupedAccounts.CBE_BIRR?.length === 0 ? (
+                <div className="card" style={{ padding: "16px", textAlign: "center", color: "var(--tg-theme-hint-color)" }}>
+                  No CBE Birr accounts added.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {groupedAccounts.CBE_BIRR?.map((acc) => (
                     <AccountItemCard
                       key={acc.id}
                       account={acc}

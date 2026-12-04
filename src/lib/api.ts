@@ -190,7 +190,7 @@ export function logout(): Promise<{ message: string }> {
 export interface BankAccount {
   id: string;
   organizationId?: string;
-  bankName: "CBE" | "TELEBIRR" | "AWASH" | "BOA" | string;
+  bankName: "CBE" | "TELEBIRR" | "AWASH" | "DASHEN" | "CBE_BIRR" | "BOA" | string;
   accountNumber: string;
   accountHolderName: string;
   isActive: boolean;
@@ -203,6 +203,8 @@ export interface AccountsResponse {
     CBE?: BankAccount[];
     TELEBIRR?: BankAccount[];
     AWASH?: BankAccount[];
+    DASHEN?: BankAccount[];
+    CBE_BIRR?: BankAccount[];
     BOA?: BankAccount[];
     [key: string]: BankAccount[] | undefined;
   };
@@ -212,7 +214,7 @@ export async function getAccounts(): Promise<AccountsResponse> {
   const data = await request<AccountsResponse>("GET", "/api/settings/accounts");
   return {
     accounts: Array.isArray(data?.accounts) ? data.accounts : [],
-    grouped: data?.grouped || { CBE: [], TELEBIRR: [], AWASH: [], BOA: [] },
+    grouped: data?.grouped || { CBE: [], TELEBIRR: [], AWASH: [], DASHEN: [], CBE_BIRR: [], BOA: [] },
   };
 }
 
@@ -349,14 +351,14 @@ export async function verifyImage(file: File, expectedAmount?: number, provider?
 }
 
 /**
- * Direct PayProof API Verification for TELEBIRR and AWASH receipts.
+ * Direct PayProof API Verification for TELEBIRR, AWASH, DASHEN, and CBE_BIRR receipts.
  * Commercial Bank of Ethiopia (CBE) and Bank of Abyssinia (BOA) never use PayProof.
  */
 export async function verifyTelebirrReceiptPayProof(
   file: File,
   expectedAmount?: number,
   onStage?: (stage: "reading" | "checking_bank") => void,
-  provider: "TELEBIRR" | "AWASH" = "TELEBIRR"
+  provider: "TELEBIRR" | "AWASH" | "DASHEN" | "CBE_BIRR" = "TELEBIRR"
 ): Promise<VerificationResult> {
   const token = getToken();
   const formData = new FormData();
@@ -452,9 +454,14 @@ export async function verifyImageWithProgress(
   provider?: string,
   onStage?: (stage: "reading" | "checking_bank") => void
 ): Promise<VerificationResult> {
-  // If explicitly Telebirr or Awash, route through PayProof dedicated endpoint
+  // If explicitly Telebirr, Awash, Dashen, or CBE Birr, route through PayProof dedicated endpoint
   const upperProvider = provider?.toUpperCase();
-  if (upperProvider === "TELEBIRR" || upperProvider === "AWASH") {
+  if (
+    upperProvider === "TELEBIRR" ||
+    upperProvider === "AWASH" ||
+    upperProvider === "DASHEN" ||
+    upperProvider === "CBE_BIRR"
+  ) {
     return verifyTelebirrReceiptPayProof(file, expectedAmount, onStage, upperProvider);
   }
 

@@ -119,7 +119,7 @@ export default function VerifyPaymentScreen({
   const [stagedFile, setStagedFile] = useState<File | null>(null);
   const [stagedPreviewUrl, setStagedPreviewUrl] = useState<string | null>(null);
   const [stagedCaption, setStagedCaption] = useState<string>("");
-  const [stagedProvider, setStagedProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | "BOA" | undefined>(undefined);
+  const [stagedProvider, setStagedProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | "DASHEN" | "CBE_BIRR" | "BOA" | undefined>(undefined);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const stagedPreviewUrlRef = useRef<string | null>(null);
   const qrScanTokenRef = useRef<number>(0);
@@ -137,7 +137,7 @@ export default function VerifyPaymentScreen({
   }, []);
 
   // Reference / SMS form state
-  const [provider, setProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | "BOA" | "">("");
+  const [provider, setProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | "DASHEN" | "CBE_BIRR" | "BOA" | "">("");
   const [providerError, setProviderError] = useState("");
   const [txnReference, setTxnReference] = useState("");
   const [boaSenderSuffix, setBoaSenderSuffix] = useState("");
@@ -350,6 +350,10 @@ export default function VerifyPaymentScreen({
           setStagedProvider("CBE");
         } else if (scan.kind === "AWASH") {
           setStagedProvider("AWASH");
+        } else if (scan.kind === "DASHEN") {
+          setStagedProvider("DASHEN");
+        } else if (scan.kind === "CBE_BIRR") {
+          setStagedProvider("CBE_BIRR");
         } else if (scan.kind === "BOA") {
           setStagedProvider("BOA");
         } else {
@@ -578,7 +582,9 @@ export default function VerifyPaymentScreen({
   const providerColors: Record<string, string> = {
     TELEBIRR: "#00a6fb",
     CBE: "#f59e0b",
+    CBE_BIRR: "#10b981",
     AWASH: "#22c55e",
+    DASHEN: "#3b82f6",
     BOA: "#a855f7",
   };
   const providerEntries = Object.entries(byProvider).filter(([, v]) => Number(v?.amount || 0) > 0);
@@ -948,7 +954,7 @@ export default function VerifyPaymentScreen({
                   value={provider}
                   onChange={(e) => {
                     haptic("selection");
-                    setProvider(e.target.value as "CBE" | "TELEBIRR" | "AWASH" | "BOA" | "");
+                    setProvider(e.target.value as "CBE" | "TELEBIRR" | "AWASH" | "DASHEN" | "CBE_BIRR" | "BOA" | "");
                     setProviderError("");
                     setBoaSenderSuffix("");
                   }}
@@ -956,8 +962,10 @@ export default function VerifyPaymentScreen({
                 >
                   <option value="">Please select a provider</option>
                   <option value="CBE">Commercial Bank of Ethiopia (CBE)</option>
+                  <option value="CBE_BIRR">CBE Birr</option>
                   <option value="TELEBIRR">Telebirr</option>
                   <option value="AWASH">Awash Bank (Beta)</option>
+                  <option value="DASHEN">Dashen Bank</option>
                   <option value="BOA">Bank of Abyssinia (BOA)</option>
                 </select>
                 {providerError && (

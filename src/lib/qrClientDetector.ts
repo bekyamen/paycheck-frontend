@@ -1,5 +1,5 @@
 export interface ClientQrScanResult {
-  kind: "CBE" | "TELEBIRR" | "AWASH" | "BOA" | "QR" | "PDF" | "NONE";
+  kind: "CBE" | "TELEBIRR" | "AWASH" | "DASHEN" | "CBE_BIRR" | "BOA" | "QR" | "PDF" | "NONE";
   caption: string;
   rawValue: string | null;
 }
@@ -54,6 +54,13 @@ function classifyQrPayload(raw: string): ClientQrScanResult {
       rawValue: trimmed,
     };
   }
+  if (/dashensuperapp\.com|dashenbank|dashen\s*bank/i.test(trimmed)) {
+    return {
+      kind: "DASHEN",
+      caption: "Dashen Bank QR detected — receipt will be verified via PayProof.",
+      rawValue: trimmed,
+    };
+  }
   if (/cs\.bankofabyssinia\.com|bankofabyssinia/i.test(trimmed)) {
     return {
       kind: "BOA",
@@ -70,6 +77,13 @@ function classifyQrPayload(raw: string): ClientQrScanResult {
     return {
       kind: "BOA",
       caption: "Bank of Abyssinia receipt QR detected — tap Verify to check payment.",
+      rawValue: trimmed,
+    };
+  }
+  if (/cbepay1\.cbe\.com\.et\/aureceipt|cbe\s*birr|cbebirr/i.test(trimmed)) {
+    return {
+      kind: "CBE_BIRR",
+      caption: "CBE Birr QR detected — receipt will be verified via PayProof.",
       rawValue: trimmed,
     };
   }
