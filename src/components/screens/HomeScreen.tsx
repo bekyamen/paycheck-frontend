@@ -2,7 +2,7 @@
 import React from "react";
 import type { UserProfile } from "@/lib/api";
 import { haptic } from "@/lib/telegram";
-import { CbeLogo, TelebirrLogo, AwashLogo, BoaLogo } from "@/components/ui/BankLogos";
+import { CbeLogo, CbeBirrLogo, TelebirrLogo, AwashLogo, DashenLogo, BoaLogo } from "@/components/ui/BankLogos";
 
 interface HomeScreenProps {
   user: UserProfile;
@@ -473,13 +473,15 @@ export default function HomeScreen({ user, onNavigate, onQuickScan }: HomeScreen
                 </strong>
                 <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                   <CbeLogo size={14} />
+                  <CbeBirrLogo size={14} />
                   <TelebirrLogo size={14} />
                   <AwashLogo size={14} />
+                  <DashenLogo size={14} />
                   <BoaLogo size={14} />
                 </div>
               </div>
               <p style={{ fontSize: "12px", color: "#8fa2bd", margin: "3px 0 0", lineHeight: 1.3 }}>
-                Check CBE, Telebirr, Awash & BOA customer payment receipts
+                Check CBE, CBE Birr, Telebirr, Awash, Dashen &amp; BOA customer receipts
               </p>
             </div>
             <span style={{ fontSize: "20px", color: "#64748b", fontWeight: 600 }}>›</span>
@@ -527,13 +529,15 @@ export default function HomeScreen({ user, onNavigate, onQuickScan }: HomeScreen
                 </strong>
                 <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                   <CbeLogo size={14} />
+                  <CbeBirrLogo size={14} />
                   <TelebirrLogo size={14} />
                   <AwashLogo size={14} />
+                  <DashenLogo size={14} />
                   <BoaLogo size={14} />
                 </div>
               </div>
               <p style={{ fontSize: "12px", color: "#8fa2bd", margin: "3px 0 0", lineHeight: 1.3 }}>
-                Manage CBE, Telebirr, Awash & BOA receiving accounts
+                Manage CBE, CBE Birr, Telebirr, Awash, Dashen &amp; BOA receiving accounts
               </p>
             </div>
             <span style={{ fontSize: "20px", color: "#64748b", fontWeight: 600 }}>›</span>

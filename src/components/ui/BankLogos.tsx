@@ -128,59 +128,33 @@ export function BoaLogo(props: LogoProps) {
   );
 }
 
-export function DashenLogo({ size = 24, className, style }: LogoProps) {
-  const dim = typeof size === "number" ? `${size}px` : size;
+/**
+ * Official Dashen Bank Brand Logo
+ */
+export function DashenLogo({ style, ...props }: LogoProps) {
   return (
-    <span
-      className={className}
-      aria-label="Dashen Bank"
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        width: dim,
-        height: dim,
-        borderRadius: "50%",
-        background: "linear-gradient(135deg, #1d4ed8, #0f172a)",
-        border: "1px solid rgba(96, 165, 250, 0.55)",
-        color: "#f8fafc",
-        fontSize: typeof size === "number" ? `${Math.max(10, Math.round(size * 0.48))}px` : "12px",
-        fontWeight: 800,
-        flexShrink: 0,
-        verticalAlign: "middle",
-        ...style,
-      }}
-    >
-      D
-    </span>
+    <BrandImageLogo
+      src="/images/dashen-logo.png"
+      fallbackSrc="/images/dashen-logo-original.png"
+      alt="Dashen Bank"
+      style={{ borderRadius: "4px", ...style }}
+      {...props}
+    />
   );
 }
 
-export function CbeBirrLogo({ size = 24, className, style }: LogoProps) {
-  const dim = typeof size === "number" ? `${size}px` : size;
+/**
+ * Official CBE Birr Brand Logo
+ */
+export function CbeBirrLogo({ style, ...props }: LogoProps) {
   return (
-    <span
-      className={className}
-      aria-label="CBE Birr"
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        width: dim,
-        height: dim,
-        borderRadius: "50%",
-        background: "linear-gradient(135deg, #10b981, #065f46)",
-        border: "1px solid rgba(52, 211, 153, 0.55)",
-        color: "#f8fafc",
-        fontSize: typeof size === "number" ? `${Math.max(9, Math.round(size * 0.4))}px` : "10px",
-        fontWeight: 800,
-        flexShrink: 0,
-        verticalAlign: "middle",
-        ...style,
-      }}
-    >
-      CB
-    </span>
+    <BrandImageLogo
+      src="/images/cbe-birr-logo.png"
+      fallbackSrc="/images/cbe-birr-logo-original.jpg"
+      alt="CBE Birr"
+      style={{ borderRadius: "4px", ...style }}
+      {...props}
+    />
   );
 }
 
@@ -205,7 +179,7 @@ export function BankLogo({
     return <TelebirrLogo size={size} className={className} style={style} badge={badge} />;
   }
   if (upper === "CBE_BIRR" || upper === "CBEBIRR" || upper === "CBE BIRR") {
-    return <CbeBirrLogo size={size} className={className} style={style} />;
+    return <CbeBirrLogo size={size} className={className} style={style} badge={badge} />;
   }
   if (upper === "CBE") {
     return <CbeLogo size={size} className={className} style={style} badge={badge} />;
@@ -214,7 +188,7 @@ export function BankLogo({
     return <AwashLogo size={size} className={className} style={style} badge={badge} />;
   }
   if (upper === "DASHEN" || upper === "DASHEN BANK") {
-    return <DashenLogo size={size} className={className} style={style} />;
+    return <DashenLogo size={size} className={className} style={style} badge={badge} />;
   }
   if (upper === "BOA" || upper === "ABYSSINIA" || upper === "BANK OF ABYSSINIA") {
     return <BoaLogo size={size} className={className} style={style} badge={badge} />;
