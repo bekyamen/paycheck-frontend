@@ -1,13 +1,14 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import ConfirmSheet from "@/components/ui/ConfirmSheet";
-import type { CashierItem, UserProfile } from "@/lib/api";
+import type { BranchItem, CashierItem, UserProfile } from "@/lib/api";
 import {
   getCashiers,
   createCashier,
   updateCashier,
   setCashierStatus,
   deleteCashier,
+  getBranches,
 } from "@/lib/api";
 import { haptic } from "@/lib/telegram";
 
@@ -23,6 +24,7 @@ type ModalState =
 
 export default function CashiersScreen({ user, showToast }: CashiersScreenProps) {
   const [cashiers, setCashiers] = useState<CashierItem[]>([]);
+  const [branches, setBranches] = useState<BranchItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [modal, setModal] = useState<ModalState>(null);
@@ -30,11 +32,13 @@ export default function CashiersScreen({ user, showToast }: CashiersScreenProps)
   // Add form state
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
+  const [branchId, setBranchId] = useState("");
   const [addLoading, setAddLoading] = useState(false);
 
   // Edit form state
   const [editFullName, setEditFullName] = useState("");
   const [editPassword, setEditPassword] = useState("");
+  const [editBranchId, setEditBranchId] = useState("");
   const [editLoading, setEditLoading] = useState(false);
 
   const isAdmin = user.isAdmin ?? (user.role === "OWNER" || user.role === "MANAGER" || user.role === "ADMIN");
@@ -43,8 +47,14 @@ export default function CashiersScreen({ user, showToast }: CashiersScreenProps)
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const data = await getCashiers();
-      setCashiers(data);
+      const [cashierData, branchData] = await Promise.all([
+        getCashiers(),
+        getBranches().catch(() => null),
+      ]);
+      setCashiers(cashierData);
+      if (branchData?.branches) {
+        setBranches(branchData.branches);
+      }
     } catch (err: any) {
       showToast(err.message || "Failed to load cashiers", "error");
     } finally {
@@ -84,17 +94,30 @@ export default function CashiersScreen({ user, showToast }: CashiersScreenProps)
       showToast("Password must be at least 4 characters", "error");
       return;
     }
+    if (branches.length > 1 && !branchId) {
+      showToast("Please select a branch for this cashier", "error");
+      return;
+    }
+
+    const assignedBranchId =
+      branches.length > 1
+        ? branchId
+        : branches.length === 1
+        ? branches[0].id
+        : undefined;
 
     setAddLoading(true);
     try {
       const res = await createCashier({
         fullName: fullName.trim(),
         password: password.trim(),
+        ...(assignedBranchId ? { branchId: assignedBranchId } : {}),
       });
       haptic("success");
       showToast(res.message || "Cashier account created successfully! ✓", "success");
       setFullName("");
       setPassword("");
+      setBranchId("");
       setShowAdd(false);
       await fetchCashiers();
     } catch (err: unknown) {
@@ -122,7 +145,7 @@ export default function CashiersScreen({ user, showToast }: CashiersScreenProps)
     e.preventDefault();
     if (modal?.type !== "edit") return;
 
-    const payload: { fullName?: string; password?: string } = {};
+    const payload: { fullName?: string; password?: string; branchId?: string } = {};
     if (editFullName.trim() && editFullName.trim() !== modal.cashier.fullName) {
       payload.fullName = editFullName.trim();
     }
@@ -132,6 +155,9 @@ export default function CashiersScreen({ user, showToast }: CashiersScreenProps)
         return;
       }
       payload.password = editPassword.trim();
+    }
+    if (branches.length > 1 && editBranchId && editBranchId !== (modal.cashier.branchId || "")) {
+      payload.branchId = editBranchId;
     }
 
     if (Object.keys(payload).length === 0) {
@@ -230,6 +256,27 @@ export default function CashiersScreen({ user, showToast }: CashiersScreenProps)
               </span>
             </div>
 
+            {branches.length > 1 && (
+              <div className="form-group" style={{ marginBottom: "16px" }}>
+                <label className="form-label" htmlFor="cashier-branch">Assign to Branch</label>
+                <select
+                  id="cashier-branch"
+                  className="form-input"
+                  value={branchId}
+                  onChange={(e) => setBranchId(e.target.value)}
+                  disabled={addLoading}
+                  required
+                >
+                  <option value="">Select a branch...</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}{b.location ? ` (${b.location})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <button
               type="submit"
               className={`btn btn-primary ${addLoading ? "btn-loading" : ""}`}
@@ -313,6 +360,7 @@ export default function CashiersScreen({ user, showToast }: CashiersScreenProps)
                     onClick={() => {
                       setEditFullName(c.fullName);
                       setEditPassword("");
+                      setEditBranchId(c.branchId || "");
                       setModal({ type: "edit", cashier: c });
                     }}
                     style={{
@@ -394,6 +442,26 @@ export default function CashiersScreen({ user, showToast }: CashiersScreenProps)
                   disabled={editLoading}
                 />
               </div>
+
+              {branches.length > 1 && (
+                <div className="form-group" style={{ marginBottom: "16px" }}>
+                  <label className="form-label" htmlFor="edit-branch">Assigned Branch</label>
+                  <select
+                    id="edit-branch"
+                    className="form-input"
+                    value={editBranchId}
+                    onChange={(e) => setEditBranchId(e.target.value)}
+                    disabled={editLoading}
+                  >
+                    <option value="">Select a branch...</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}{b.location ? ` (${b.location})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div style={{ display: "flex", gap: "10px" }}>
                 <button
