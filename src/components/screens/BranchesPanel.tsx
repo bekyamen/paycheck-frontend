@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   getBranches,
   createBranch,
@@ -48,21 +48,39 @@ export default function BranchesPanel({
 
   const [deleteModal, setDeleteModal] = useState<DeleteModalState | null>(null);
 
-  const loadBranches = useCallback(async () => {
-    setLoading(true);
+  const showToastRef = useRef(showToast);
+  const onBranchCountChangeRef = useRef(onBranchCountChange);
+  const lastNotifiedCountRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
+
+  useEffect(() => {
+    onBranchCountChangeRef.current = onBranchCountChange;
+  }, [onBranchCountChange]);
+
+  const loadBranches = useCallback(async (isInitial = false) => {
+    if (isInitial) setLoading(true);
     try {
       const res = await getBranches();
       setData(res);
-      if (onBranchCountChange) onBranchCountChange(res.branchCount);
+      if (
+        onBranchCountChangeRef.current &&
+        lastNotifiedCountRef.current !== res.branchCount
+      ) {
+        lastNotifiedCountRef.current = res.branchCount;
+        onBranchCountChangeRef.current(res.branchCount);
+      }
     } catch (err: unknown) {
-      showToast((err as Error).message || "Failed to load branches", "error");
+      showToastRef.current((err as Error).message || "Failed to load branches", "error");
     } finally {
       setLoading(false);
     }
-  }, [onBranchCountChange, showToast]);
+  }, []);
 
   useEffect(() => {
-    void loadBranches();
+    void loadBranches(true);
   }, [loadBranches]);
 
   const branches = data?.branches ?? [];
@@ -249,7 +267,7 @@ export default function BranchesPanel({
       </div>
 
       {/* Branches List */}
-      {loading ? (
+      {loading && !data ? (
         <div style={{ display: "flex", justifyContent: "center", padding: "36px 0" }}>
           <div className="spinner" />
         </div>

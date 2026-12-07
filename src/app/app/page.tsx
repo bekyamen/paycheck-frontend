@@ -160,6 +160,16 @@ export default function MiniAppPage() {
     logout();
   }
 
+  const handleBranchCountChange = useCallback(
+    (newCount: number) => {
+      setUser((prev) => {
+        if (!prev || prev.branchCount === newCount) return prev;
+        return { ...prev, branchCount: newCount };
+      });
+    },
+    [setUser]
+  );
+
   // Telegram SDK & initial auth check
   if (!ready || screen === "loading") {
     return <LoadingScreen />;
@@ -278,9 +288,7 @@ export default function MiniAppPage() {
         <ProfileScreen
           user={user}
           initialSection={profileSection}
-          onBranchCountChange={(newCount) =>
-            setUser((prev) => (prev ? { ...prev, branchCount: newCount } : prev))
-          }
+          onBranchCountChange={handleBranchCountChange}
           onLogout={handleLogout}
           onNavigate={(tab) => navigateTab(tab)}
           showToast={showToast}
