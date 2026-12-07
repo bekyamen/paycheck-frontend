@@ -381,9 +381,9 @@ export default function VerifyPaymentScreen({
         stagedFile.type === "application/pdf"
           ? stagedFile
           : await compressReceiptImage(stagedFile, {
-              maxDimension: 1080,
-              maxHeight: 1920,
-              quality: 0.80,
+              maxDimension: 1400,
+              maxHeight: 2600,
+              quality: 0.85,
               fileName: stagedFile.name,
             });
 

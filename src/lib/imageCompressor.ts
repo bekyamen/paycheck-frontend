@@ -221,6 +221,8 @@ export async function compressReceiptImage(
         return resolve(new File([source], fileName, { type: "image/jpeg" }));
       }
 
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, width, height);
