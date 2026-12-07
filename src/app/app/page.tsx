@@ -35,6 +35,8 @@ export default function MiniAppPage() {
       : rootTab;
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [prefillPhone, setPrefillPhone] = useState<string>("");
+  const [showBranchSetupPrompt, setShowBranchSetupPrompt] = useState(false);
+  const [profileSection, setProfileSection] = useState<"account" | "branches" | "pricing">("account");
   const navHistoryRef = useRef<NavTab[]>([]);
   const activeTabRef = useRef<NavTab>(activeTab);
   const handlingPopRef = useRef(false);
@@ -121,7 +123,12 @@ export default function MiniAppPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [screen, activeTab]);
 
-  function handleAuthSuccess(token: string, profile: UserProfile, isCashier?: boolean) {
+  function handleAuthSuccess(
+    token: string,
+    profile: UserProfile,
+    isCashier?: boolean,
+    isNewRegistration = false
+  ) {
     if (typeof window !== "undefined") {
       localStorage.removeItem("manual_logout");
       localStorage.removeItem("cf_logged_out");
@@ -130,8 +137,12 @@ export default function MiniAppPage() {
     setUser(profile);
     navHistoryRef.current = [];
     // Always start on verify screen for fast payment verification
+    setProfileSection("account");
     setSelectedTab("verify");
     setScreen("app");
+    if (isNewRegistration && profile.needsBranchSetup) {
+      setShowBranchSetupPrompt(true);
+    }
 
     // Automatically link Telegram account for non-cashier users if inside Telegram
     const isCashierUser = Boolean(isCashier) || profile.role === "CASHIER";
@@ -160,7 +171,7 @@ export default function MiniAppPage() {
         <ToastContainer toasts={toasts} onRemove={removeToast} />
         <RegisterScreen
           initialPhone={prefillPhone}
-          onSuccess={(token, profile) => handleAuthSuccess(token, profile, false)}
+          onSuccess={(token, profile) => handleAuthSuccess(token, profile, false, true)}
           onGoLogin={() => setScreen("login")}
           showToast={showToast}
         />
@@ -266,10 +277,63 @@ export default function MiniAppPage() {
       {activeTab === "profile" && (
         <ProfileScreen
           user={user}
+          initialSection={profileSection}
+          onBranchCountChange={(newCount) =>
+            setUser((prev) => (prev ? { ...prev, branchCount: newCount } : prev))
+          }
           onLogout={handleLogout}
           onNavigate={(tab) => navigateTab(tab)}
           showToast={showToast}
         />
+      )}
+
+      {/* Post-Registration Branch Setup Prompt */}
+      {showBranchSetupPrompt && isAdmin && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0, 0, 0, 0.72)",
+            zIndex: 110,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "18px",
+          }}
+        >
+          <div className="card" style={{ width: "100%", maxWidth: "400px", padding: "22px" }}>
+            <div style={{ fontSize: "34px", marginBottom: "10px", textAlign: "center" }}>🏪</div>
+            <h2 style={{ fontSize: "19px", fontWeight: 800, textAlign: "center", marginBottom: "8px" }}>
+              Set Up Your Branches
+            </h2>
+            <p className="text-muted text-sm" style={{ textAlign: "center", marginBottom: "18px", lineHeight: 1.5 }}>
+              You stated your business has{" "}
+              <strong>{user.declaredBranchCount ?? user.branchCount ?? 1}</strong>{" "}
+              {(user.declaredBranchCount ?? user.branchCount ?? 1) === 1 ? "branch" : "branches"}.
+              Set up your branches now or skip and configure them anytime in Profile → Branches.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setShowBranchSetupPrompt(false);
+                  setProfileSection("branches");
+                  navigateTab("profile");
+                }}
+              >
+                Set Up Branches Now
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowBranchSetupPrompt(false)}
+              >
+                Skip for Now
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Support & Contact (Both Admin and Cashier) */}

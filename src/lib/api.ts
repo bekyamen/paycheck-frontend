@@ -68,11 +68,15 @@ export interface UserProfile {
   role: string;
   isAdmin?: boolean;
   accountType?: string | null;
+  businessName?: string | null;
   organizationId?: string;
   organizationName?: string;
-  branchId?: string;
-  branchName?: string;
-  branch?: { id: string; name: string };
+  branchId?: string | null;
+  branchName?: string | null;
+  branchCount?: number | null;
+  declaredBranchCount?: number | null;
+  needsBranchSetup?: boolean;
+  branch?: { id: string; name: string } | null;
   telegramId?: string | null;
   telegramLinked?: boolean;
   accountsCount?: number;
@@ -240,12 +244,78 @@ export async function deleteAccount(id: string): Promise<{ message: string; ok: 
   return request("DELETE", `/api/settings/accounts/${id}`);
 }
 
+// ── Branches Management ───────────────────────────────────────────────────────
+export interface BranchItem {
+  id: string;
+  name: string;
+  location: string | null;
+  phone: string | null;
+  email: string | null;
+  status: "ACTIVE" | "INACTIVE" | string;
+  staffCount: number;
+  verificationCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BranchListResponse {
+  branches: BranchItem[];
+  branchCount: number;
+  declaredBranchCount: number | null;
+  maxBranchesAllowed: number | null;
+  planCode: string;
+  planName: string;
+}
+
+export interface CreateBranchPayload {
+  name: string;
+  location?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  status?: "ACTIVE" | "INACTIVE";
+}
+
+export interface UpdateBranchPayload {
+  name?: string;
+  location?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  status?: "ACTIVE" | "INACTIVE";
+}
+
+export async function getBranches(): Promise<BranchListResponse> {
+  return request<BranchListResponse>("GET", "/api/branches");
+}
+
+export async function createBranch(payload: CreateBranchPayload): Promise<{
+  branch: BranchItem;
+  branchCount: number;
+  declaredBranchCount: number | null;
+  maxBranchesAllowed: number | null;
+}> {
+  return request("POST", "/api/branches", payload);
+}
+
+export async function updateBranch(
+  id: string,
+  payload: UpdateBranchPayload
+): Promise<{ branch: BranchItem }> {
+  return request("PATCH", `/api/branches/${id}`, payload);
+}
+
+export async function deleteBranch(
+  id: string,
+  options?: { confirmArchive?: boolean; reassignToBranchId?: string }
+): Promise<{ message: string; archivedId: string; branchCount: number; reassignedToBranchId: string | null }> {
+  return request("DELETE", `/api/branches/${id}`, options || {});
+}
+
 // ── Cashiers Management ───────────────────────────────────────────────────────
 export interface CashierItem {
   id: string;
   fullName: string;
   role: string;
-  branchId: string;
+  branchId: string | null;
   branchName: string | null;
   isActive: boolean;
   createdAt: string;
@@ -259,6 +329,7 @@ export async function getCashiers(): Promise<CashierItem[]> {
 export interface CreateCashierPayload {
   fullName: string;
   password: string;
+  branchId?: string | null;
 }
 
 export async function createCashier(payload: CreateCashierPayload): Promise<{ message: string; cashier: CashierItem }> {
@@ -269,6 +340,7 @@ export interface UpdateCashierPayload {
   fullName?: string;
   password?: string;
   active?: boolean;
+  branchId?: string | null;
 }
 
 export async function updateCashier(id: string, payload: UpdateCashierPayload): Promise<{ message: string; cashier: CashierItem }> {

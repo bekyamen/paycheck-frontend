@@ -1159,6 +1159,8 @@ export default function VerifyPaymentScreen({
                       : "Amount Mismatch"
                     : isWrongReceiver
                     ? "Account not registered — አካውንት አልተመዘገበም"
+                    : result.status === "INVALID_RECEIPT" && result.code !== "UNSUPPORTED_BANK"
+                    ? "Couldn't read the receipt — ደረሰኙን ማንበብ አልቻልንም"
                     : "Verification Failed"}
                 </h3>
                 <p className="text-muted text-xs" style={{ marginTop: "2px", whiteSpace: "pre-line" }}>
@@ -1182,6 +1184,8 @@ export default function VerifyPaymentScreen({
                     ? result.message || "Could not reach the bank right now. Saved as pending — no credit deducted."
                     : result.status === "AMOUNT_MISMATCH"
                     ? result.message || "Amount on receipt does not match expected payment."
+                    : result.status === "INVALID_RECEIPT" && result.code !== "UNSUPPORTED_BANK"
+                    ? "We couldn't read the payment details from this receipt. Upload a clearer photo showing the amount, date, and transaction ID — or forward the SMS text.\n\nየክፍያ ዝርዝሩን ከዚህ ደረሰኝ ማንበብ አልቻልንም። መጠኑ፣ ቀኑ እና የግብይት ቁጥሩ የሚታዩበት ግልጽ ፎቶ ይላኩ — ወይም የSMS ጽሑፉን ያስተላልፉ።"
                     : result.message || "Could not confirm payment."}
                 </p>
               </div>

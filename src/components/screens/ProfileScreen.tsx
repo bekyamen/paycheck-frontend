@@ -4,12 +4,15 @@ import { getTelegramUser, haptic } from "@/lib/telegram";
 import { getBillingBalance, type QuotaBalanceSummary, type UserProfile } from "@/lib/api";
 import type { NavTab } from "@/components/ui/BottomNav";
 import PlansScreen from "@/components/screens/PlansScreen";
+import BranchesPanel from "@/components/screens/BranchesPanel";
 
 interface ProfileScreenProps {
   user: UserProfile;
   onLogout: () => void;
   onNavigate?: (tab: NavTab) => void;
   showToast?: (msg: string, type?: "success" | "error" | "info") => void;
+  initialSection?: "account" | "branches" | "pricing";
+  onBranchCountChange?: (newCount: number) => void;
 }
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -33,14 +36,25 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export default function ProfileScreen({ user, onLogout, onNavigate, showToast }: ProfileScreenProps) {
+export default function ProfileScreen({
+  user,
+  onLogout,
+  onNavigate,
+  showToast,
+  initialSection = "account",
+  onBranchCountChange,
+}: ProfileScreenProps) {
   const tgUser = getTelegramUser();
   const avatarLetter = user.fullName?.[0]?.toUpperCase() ?? "?";
   const isAdmin = user.isAdmin ?? (user.role === "OWNER" || user.role === "MANAGER" || user.role === "ADMIN");
 
-  const [profileSection, setProfileSection] = useState<"account" | "pricing">("account");
+  const [profileSection, setProfileSection] = useState<"account" | "branches" | "pricing">(initialSection);
   const [pricingStartView, setPricingStartView] = useState<"overview" | "plans" | "topup">("overview");
   const [balance, setBalance] = useState<QuotaBalanceSummary | null>(null);
+
+  useEffect(() => {
+    setProfileSection(initialSection);
+  }, [initialSection]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -83,7 +97,11 @@ export default function ProfileScreen({ user, onLogout, onNavigate, showToast }:
         }}
       >
         <h1 className="screen-title">
-          {profileSection === "pricing" ? "Plans & Pricing" : "Profile"}
+          {profileSection === "pricing"
+            ? "Plans & Pricing"
+            : profileSection === "branches"
+            ? "Branches"
+            : "Profile"}
         </h1>
 
         {isAdmin && (
@@ -97,7 +115,7 @@ export default function ProfileScreen({ user, onLogout, onNavigate, showToast }:
               gap: "3px",
             }}
           >
-            {(["account", "pricing"] as const).map((tabKey) => {
+            {(["account", "branches", "pricing"] as const).map((tabKey) => {
               const active = profileSection === tabKey;
               return (
                 <button
@@ -119,7 +137,7 @@ export default function ProfileScreen({ user, onLogout, onNavigate, showToast }:
                     cursor: "pointer",
                   }}
                 >
-                  {tabKey === "account" ? "Account" : "Pricing"}
+                  {tabKey === "account" ? "Account" : tabKey === "branches" ? "Branches" : "Pricing"}
                 </button>
               );
             })}
@@ -136,6 +154,12 @@ export default function ProfileScreen({ user, onLogout, onNavigate, showToast }:
             embedded
             onBack={() => setProfileSection("account")}
             showToast={fallbackToast}
+          />
+        ) : profileSection === "branches" && isAdmin ? (
+          <BranchesPanel
+            user={user}
+            showToast={fallbackToast}
+            onBranchCountChange={onBranchCountChange}
           />
         ) : (
           <>
@@ -211,6 +235,30 @@ export default function ProfileScreen({ user, onLogout, onNavigate, showToast }:
           )}
           {(user.branchName || user.branch?.name) && (
             <InfoRow label="Branch" value={user.branchName || user.branch?.name} />
+          )}
+          {isAdmin && (
+            <div
+              onClick={() => {
+                haptic("selection");
+                setProfileSection("branches");
+              }}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "14px 0",
+                borderBottom: "1px solid var(--glass-border)",
+                cursor: "pointer",
+              }}
+            >
+              <span style={{ fontSize: "14px", color: "var(--tg-theme-hint-color, #8e8e93)", fontWeight: 500 }}>
+                Branches
+              </span>
+              <span style={{ fontSize: "14px", fontWeight: 700, color: "#38bdf8" }}>
+                {`${user.branchCount ?? 0} ${(user.branchCount ?? 0) === 1 ? "branch" : "branches"}`}{" "}
+                · Manage ›
+              </span>
+            </div>
           )}
           {user.phone && (
             <InfoRow label="Phone" value={user.phone} />

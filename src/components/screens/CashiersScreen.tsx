@@ -274,7 +274,7 @@ export default function CashiersScreen({ user, showToast }: CashiersScreenProps)
                       {c.fullName}
                     </span>
                     <span className="text-muted text-xs" style={{ marginTop: "2px", display: "block" }}>
-                      Branch: {c.branchName || "Main Branch"}
+                      {c.branchName ? `Branch: ${c.branchName}` : "No branch assigned"}
                     </span>
                   </div>
                   <span
