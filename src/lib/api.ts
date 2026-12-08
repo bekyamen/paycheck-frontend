@@ -430,7 +430,8 @@ export async function verifyTelebirrReceiptPayProof(
   file: File,
   expectedAmount?: number,
   onStage?: (stage: "reading" | "checking_bank") => void,
-  provider: "TELEBIRR" | "AWASH" | "DASHEN" | "CBE_BIRR" = "TELEBIRR"
+  provider: "TELEBIRR" | "AWASH" | "DASHEN" | "CBE_BIRR" = "TELEBIRR",
+  qrPayload?: string
 ): Promise<VerificationResult> {
   const token = getToken();
   const formData = new FormData();
@@ -439,6 +440,9 @@ export async function verifyTelebirrReceiptPayProof(
     formData.append("expectedAmount", expectedAmount.toString());
   }
   formData.append("provider", provider);
+  if (qrPayload) {
+    formData.append("qrPayload", qrPayload);
+  }
 
   const useStream = Boolean(onStage);
   const url = `${BASE_URL}/api/verify-receipt${useStream ? "?stream=1" : ""}`;
@@ -524,7 +528,8 @@ export async function verifyImageWithProgress(
   file: File,
   expectedAmount?: number,
   provider?: string,
-  onStage?: (stage: "reading" | "checking_bank") => void
+  onStage?: (stage: "reading" | "checking_bank") => void,
+  qrPayload?: string
 ): Promise<VerificationResult> {
   // If explicitly Telebirr, Awash, Dashen, or CBE Birr, route through PayProof dedicated endpoint
   const upperProvider = provider?.toUpperCase();
@@ -534,7 +539,7 @@ export async function verifyImageWithProgress(
     upperProvider === "DASHEN" ||
     upperProvider === "CBE_BIRR"
   ) {
-    return verifyTelebirrReceiptPayProof(file, expectedAmount, onStage, upperProvider);
+    return verifyTelebirrReceiptPayProof(file, expectedAmount, onStage, upperProvider, qrPayload);
   }
 
   const token = getToken();
@@ -545,6 +550,9 @@ export async function verifyImageWithProgress(
   }
   if (provider) {
     formData.append("provider", provider);
+  }
+  if (qrPayload) {
+    formData.append("qrPayload", qrPayload);
   }
 
   const useStream = Boolean(onStage);

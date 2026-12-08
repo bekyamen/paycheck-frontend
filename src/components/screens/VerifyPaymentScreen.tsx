@@ -120,6 +120,7 @@ export default function VerifyPaymentScreen({
   const [stagedPreviewUrl, setStagedPreviewUrl] = useState<string | null>(null);
   const [stagedCaption, setStagedCaption] = useState<string>("");
   const [stagedProvider, setStagedProvider] = useState<"CBE" | "TELEBIRR" | "AWASH" | "DASHEN" | "CBE_BIRR" | "BOA" | undefined>(undefined);
+  const [stagedQrPayload, setStagedQrPayload] = useState<string | undefined>(undefined);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const stagedPreviewUrlRef = useRef<string | null>(null);
   const qrScanTokenRef = useRef<number>(0);
@@ -314,6 +315,7 @@ export default function VerifyPaymentScreen({
     setStagedPreviewUrl(null);
     setStagedCaption("");
     setStagedProvider(undefined);
+    setStagedQrPayload(undefined);
     if (uploadInputRef.current) uploadInputRef.current.value = "";
   }
 
@@ -324,6 +326,7 @@ export default function VerifyPaymentScreen({
     haptic("selection");
     setResult(null);
     setStagedProvider(undefined);
+    setStagedQrPayload(undefined);
 
     if (stagedPreviewUrlRef.current) {
       URL.revokeObjectURL(stagedPreviewUrlRef.current);
@@ -344,6 +347,7 @@ export default function VerifyPaymentScreen({
       const scan = await detectQrInReceiptFile(file, previewUrl || undefined);
       if (qrScanTokenRef.current === token) {
         setStagedCaption(scan.caption);
+        setStagedQrPayload(scan.rawValue || undefined);
         if (scan.kind === "TELEBIRR") {
           setStagedProvider("TELEBIRR");
         } else if (scan.kind === "CBE") {
@@ -389,7 +393,7 @@ export default function VerifyPaymentScreen({
 
       const parsedExpected = amount && !isNaN(parseFloat(amount)) ? parseFloat(amount) : undefined;
       const targetProvider = stagedProvider || provider || undefined;
-      const res = await verifyImageWithProgress(payload, parsedExpected, targetProvider);
+      const res = await verifyImageWithProgress(payload, parsedExpected, targetProvider, undefined, stagedQrPayload);
       setResult(res);
       handleResultHaptic(res.status);
       applyVerificationInstant(res, range);
