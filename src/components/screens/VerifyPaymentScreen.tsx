@@ -388,7 +388,7 @@ export default function VerifyPaymentScreen({
             });
 
       const parsedExpected = amount && !isNaN(parseFloat(amount)) ? parseFloat(amount) : undefined;
-      const targetProvider = stagedProvider;
+      const targetProvider = stagedProvider || provider || undefined;
       const res = await verifyImageWithProgress(payload, parsedExpected, targetProvider);
       setResult(res);
       handleResultHaptic(res.status);
@@ -606,6 +606,7 @@ export default function VerifyPaymentScreen({
         <LiveReceiptScanner
           onClose={closeScanner}
           expectedAmount={amount && !isNaN(parseFloat(amount)) ? parseFloat(amount) : undefined}
+          provider={stagedProvider || provider || undefined}
           onVerified={(verifiedRes) => {
             setResult(verifiedRes);
             closeScanner();
