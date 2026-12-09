@@ -302,63 +302,81 @@ export default function ReportsScreen({ user, onBack, showToast }: ReportsScreen
 
       {/* Branch & Status Filter Row */}
       <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: report && report.branches.length > 1 ? "1fr 1fr" : "1fr",
-          gap: "8px",
-          marginBottom: "14px",
-        }}
-      >
-        {report && report.branches.length > 1 && (
-          <select
-            value={branchId}
-            onChange={(e) => {
-              haptic("selection");
-              setBranchId(e.target.value);
-              setSelectedCashierId("all");
-            }}
-            style={{
-              background: "rgba(10, 18, 36, 0.85)",
-              border: "1px solid rgba(255,255,255,0.12)",
-              borderRadius: "10px",
-              padding: "9px 10px",
-              color: "#e2e8f0",
-              fontSize: "12.5px",
-              fontWeight: 600,
-            }}
-          >
-            <option value="all">All Branches ({report.branches.length})</option>
-            {report.branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        )}
-
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            haptic("selection");
-            setStatusFilter(e.target.value);
-          }}
-          style={{
-            background: "rgba(10, 18, 36, 0.85)",
-            border: "1px solid rgba(255,255,255,0.12)",
-            borderRadius: "10px",
-            padding: "9px 10px",
-            color: "#e2e8f0",
-            fontSize: "12.5px",
-            fontWeight: 600,
-          }}
+  style={{
+    display: "grid",
+    gridTemplateColumns: report && report.branches.length > 1 ? "1fr 1fr" : "1fr",
+    gap: "8px",
+    marginBottom: "14px",
+  }}
+>
+  {report && report.branches.length > 1 && (
+    <select
+      value={branchId}
+      onChange={(e) => {
+        haptic("selection");
+        setBranchId(e.target.value);
+        setSelectedCashierId("all");
+      }}
+      style={{
+        background: "rgba(10, 18, 36, 0.85)",
+        border: "1px solid rgba(255,255,255,0.12)",
+        borderRadius: "10px",
+        padding: "9px 10px",
+        color: "#e2e8f0",
+        colorScheme: "dark",
+        fontSize: "12.5px",
+        fontWeight: 600,
+      }}
+    >
+      <option value="all" style={{ backgroundColor: "#0a1224", color: "#e2e8f0" }}>
+        All Branches ({report.branches.length})
+      </option>
+      {report.branches.map((b) => (
+        <option
+          key={b.id}
+          value={b.id}
+          style={{ backgroundColor: "#0a1224", color: "#e2e8f0" }}
         >
-          <option value="ALL">All Outcomes</option>
-          <option value="VERIFIED">Verified Only</option>
-          <option value="FLAGGED_DUPLICATE">Duplicates</option>
-          <option value="AMOUNT_MISMATCH">Amount Mismatches</option>
-          <option value="FAILED">All Non-Verified</option>
-        </select>
-      </div>
+          {b.name}
+        </option>
+      ))}
+    </select>
+  )}
+
+  <select
+    value={statusFilter}
+    onChange={(e) => {
+      haptic("selection");
+      setStatusFilter(e.target.value);
+    }}
+    style={{
+      background: "rgba(10, 18, 36, 0.85)",
+      border: "1px solid rgba(255,255,255,0.12)",
+      borderRadius: "10px",
+      padding: "9px 10px",
+      color: "#e2e8f0",
+      colorScheme: "dark",
+      fontSize: "12.5px",
+      fontWeight: 600,
+    }}
+  >
+    <option value="ALL" style={{ backgroundColor: "#0a1224", color: "#e2e8f0" }}>
+      All Outcomes
+    </option>
+    <option value="VERIFIED" style={{ backgroundColor: "#0a1224", color: "#e2e8f0" }}>
+      Verified Only
+    </option>
+    <option value="FLAGGED_DUPLICATE" style={{ backgroundColor: "#0a1224", color: "#e2e8f0" }}>
+      Duplicates
+    </option>
+    <option value="AMOUNT_MISMATCH" style={{ backgroundColor: "#0a1224", color: "#e2e8f0" }}>
+      Amount Mismatches
+    </option>
+    <option value="FAILED" style={{ backgroundColor: "#0a1224", color: "#e2e8f0" }}>
+      All Non-Verified
+    </option>
+  </select>
+</div>
 
       {loading && !report ? (
         <div
