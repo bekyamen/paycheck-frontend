@@ -2,7 +2,7 @@
 import React from "react";
 import { haptic } from "@/lib/telegram";
 
-export type NavTab = "home" | "verify" | "accounts" | "cashiers" | "plans" | "support" | "profile";
+export type NavTab = "home" | "verify" | "accounts" | "cashiers" | "reports" | "plans" | "support" | "profile";
 
 interface BottomNavProps {
   active: NavTab;

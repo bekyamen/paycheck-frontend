@@ -844,3 +844,131 @@ export function submitBillingPayment(payload: {
     initData: getTgInitData(),
   });
 }
+
+// ── Owner Transaction Report ─────────────────────────────────────────────────
+
+export type OwnerReportRange = "today" | "7d" | "30d" | "all" | "custom";
+
+export interface OwnerReportBranchOption {
+  id: string;
+  name: string;
+  location: string | null;
+  status: string;
+}
+
+export interface OwnerReportProviderBreakdown {
+  provider: string;
+  label: string;
+  totalRequests: number;
+  verifiedCount: number;
+  verifiedAmountEtb: number;
+  duplicateCount: number;
+  mismatchCount: number;
+  unverifiableCount: number;
+  failedCount: number;
+}
+
+export interface CashierBreakdownRow {
+  cashierId: string;
+  fullName: string;
+  role: string;
+  phone: string | null;
+  isActive: boolean;
+  branchId: string | null;
+  branchName: string;
+  totalRequests: number;
+  verifiedCount: number;
+  verifiedAmountEtb: number;
+  duplicateCount: number;
+  mismatchCount: number;
+  unverifiableCount: number;
+  failedCount: number;
+  successRatePct: number;
+  amountSharePct: number;
+  lastActiveAt: string | null;
+  byProvider: Array<{
+    provider: string;
+    label: string;
+    totalRequests: number;
+    verifiedCount: number;
+    verifiedAmountEtb: number;
+  }>;
+}
+
+export interface OwnerTransactionRow {
+  id: string;
+  provider: string;
+  providerLabel: string;
+  txnReference: string;
+  amount: number;
+  expectedAmount: number | null;
+  payerName: string | null;
+  payerPhone: string | null;
+  receivingAccount: string | null;
+  status: string;
+  outcomeBucket: "VERIFIED" | "FAILED" | "UNVERIFIABLE";
+  resultCode: string | null;
+  mismatchReason: string | null;
+  branchId: string | null;
+  branchName: string;
+  cashierId: string;
+  cashierName: string;
+  cashierRole: string;
+  createdAt: string;
+  verifiedAt: string | null;
+}
+
+export interface OwnerTransactionReportResult {
+  window: {
+    range: OwnerReportRange;
+    startDate: string | null;
+    endDate: string | null;
+    periodDays: number | null;
+  };
+  filters: {
+    branchId: string;
+    cashierId: string;
+    provider: string;
+    status: string;
+  };
+  branches: OwnerReportBranchOption[];
+  summary: {
+    totalRequests: number;
+    verifiedCount: number;
+    verifiedAmountEtb: number;
+    duplicateCount: number;
+    mismatchCount: number;
+    unverifiableCount: number;
+    failedCount: number;
+    successRatePct: number;
+    activeCashiersCount: number;
+    totalCashiersCount: number;
+  };
+  byProvider: OwnerReportProviderBreakdown[];
+  cashiers: CashierBreakdownRow[];
+  transactionsTotalMatched: number;
+  transactions: OwnerTransactionRow[];
+}
+
+export function getOwnerTransactionReport(params?: {
+  range?: OwnerReportRange;
+  startDate?: string;
+  endDate?: string;
+  branchId?: string;
+  cashierId?: string;
+  provider?: string;
+  status?: string;
+  limit?: number;
+}): Promise<OwnerTransactionReportResult> {
+  const sp = new URLSearchParams();
+  if (params?.range) sp.set("range", params.range);
+  if (params?.startDate) sp.set("startDate", params.startDate);
+  if (params?.endDate) sp.set("endDate", params.endDate);
+  if (params?.branchId && params.branchId !== "all") sp.set("branchId", params.branchId);
+  if (params?.cashierId && params.cashierId !== "all") sp.set("cashierId", params.cashierId);
+  if (params?.provider && params.provider !== "ALL") sp.set("provider", params.provider);
+  if (params?.status && params.status !== "ALL") sp.set("status", params.status);
+  if (params?.limit) sp.set("limit", String(params.limit));
+  sp.set("_t", String(Date.now()));
+  return request("GET", `/api/reports/transactions?${sp.toString()}`);
+}

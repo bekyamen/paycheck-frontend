@@ -14,6 +14,7 @@ import CashiersScreen from "@/components/screens/CashiersScreen";
 import ProfileScreen from "@/components/screens/ProfileScreen";
 import SupportScreen from "@/components/screens/SupportScreen";
 import PlansScreen from "@/components/screens/PlansScreen";
+import ReportsScreen from "@/components/screens/ReportsScreen";
 import { miniappLink, type UserProfile } from "@/lib/api";
 
 export default function MiniAppPage() {
@@ -270,6 +271,15 @@ export default function MiniAppPage() {
       {activeTab === "cashiers" && (
         <CashiersScreen
           user={user}
+          showToast={showToast}
+        />
+      )}
+
+      {/* Transaction Report (Admin Only) */}
+      {activeTab === "reports" && isAdmin && (
+        <ReportsScreen
+          user={user}
+          onBack={handleGoBack}
           showToast={showToast}
         />
       )}
