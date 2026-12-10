@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { verifyImageWithProgress, VerificationResult } from "@/lib/api";
+import { verifyImageWithProgress, verifyUrl, VerificationResult } from "@/lib/api";
 import {
   compressReceiptImage,
   computeVideoFrameCrop,
@@ -38,6 +38,54 @@ interface ExtendedConstraintSet extends MediaTrackConstraintSet {
 
 const STORAGE_AUTO_KEY = "cf_scanner_auto_capture";
 const DEFAULT_TIP = "Make sure the receipt is flat, well lit and all text is clear.";
+
+function isFastDirectQrUrl(qr?: string): boolean {
+  if (!qr) return false;
+  return /apps\.cbe\.com\.et|awashpay\.awashbank\.com|cs\.bankofabyssinia\.com/i.test(qr);
+}
+
+function isDefinitiveVerifyStatus(status?: string): boolean {
+  return (
+    status === "VERIFIED" ||
+    status === "FLAGGED_DUPLICATE" ||
+    status === "AMOUNT_MISMATCH" ||
+    status === "ACCOUNT_NOT_REGISTERED" ||
+    status === "WRONG_RECEIVER" ||
+    status === "QUOTA_EXCEEDED"
+  );
+}
+
+async function detectBrandHintFromFile(file: File): Promise<string | undefined> {
+  try {
+    if (typeof createImageBitmap !== "function") return undefined;
+    const bmp = await createImageBitmap(file);
+    try {
+      const c = document.createElement("canvas");
+      c.width = 48;
+      c.height = 48;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return undefined;
+      ctx.drawImage(bmp, 0, 0, 48, 48);
+      const px = ctx.getImageData(0, 0, 48, 48).data;
+      let greenCount = 0;
+      let purpleCount = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i];
+        const g = px[i + 1];
+        const b = px[i + 2];
+        if (g > 90 && g > r * 1.18 && g > b * 1.18) greenCount++;
+        if (r > 55 && b > 55 && g < r * 0.78 && g < b * 0.78) purpleCount++;
+      }
+      c.width = 0;
+      c.height = 0;
+      if (purpleCount > 55 && purpleCount > greenCount * 1.5) return "CBE";
+      if (greenCount > 45 && greenCount > purpleCount * 1.5) return "TELEBIRR";
+    } finally {
+      bmp.close();
+    }
+  } catch {}
+  return undefined;
+}
 
 export default function LiveReceiptScanner({
   onClose,
@@ -101,6 +149,8 @@ export default function LiveReceiptScanner({
 
   const attemptIdRef = useRef<number>(0);
   const previewUrlRef = useRef<string | null>(null);
+  const capturedQrRef = useRef<string | undefined>(undefined);
+  const capturedProviderHintRef = useRef<string | undefined>(undefined);
   const stepRef = useRef<ScannerStep>("camera");
   const cameraReadyRef = useRef<boolean>(false);
   const isCapturingRef = useRef<boolean>(false);
@@ -300,7 +350,6 @@ export default function LiveReceiptScanner({
 
   const acquireCameraStream = useCallback(async (mode: "environment" | "user"): Promise<MediaStream> => {
     const candidates: MediaStreamConstraints[] = [
-      { video: { facingMode: { ideal: mode }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false },
       { video: { facingMode: { ideal: mode }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
       { video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
       { video: { facingMode: { ideal: mode } }, audio: false },
@@ -572,10 +621,10 @@ export default function LiveReceiptScanner({
 
       try {
         const compressed = await cropAndCompressVideoFrame(video, null, {
-          maxWidth: 1400,
-          maxHeight: 2600,
+          maxWidth: 900,
+          maxHeight: 1360,
           bleedRatio: 0,
-          quality: 0.85,
+          quality: 0.72,
           mirrored: facingMode === "user",
         });
 
@@ -583,6 +632,38 @@ export default function LiveReceiptScanner({
           showToast("Could not capture photo, please try again.", "error");
           return;
         }
+
+        capturedQrRef.current = undefined;
+        capturedProviderHintRef.current = undefined;
+        try {
+          const BD = (window as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => { detect: (src: ImageBitmapSource) => Promise<Array<{ rawValue?: string }>> } }).BarcodeDetector;
+          const qrTask: Promise<string | undefined> = BD && typeof createImageBitmap === "function"
+            ? Promise.race([
+                (async () => {
+                  const bmp = await createImageBitmap(compressed);
+                  try {
+                    const det = new BD({ formats: ["qr_code"] });
+                    const codes = await det.detect(bmp);
+                    return codes?.[0]?.rawValue?.trim() || undefined;
+                  } finally {
+                    bmp.close();
+                  }
+                })().catch(() => undefined),
+                new Promise<undefined>((r) => setTimeout(() => r(undefined), 140)),
+              ])
+            : Promise.resolve(undefined);
+
+          const hintTask: Promise<string | undefined> = provider
+            ? Promise.resolve(undefined)
+            : Promise.race([
+                detectBrandHintFromFile(compressed),
+                new Promise<undefined>((r) => setTimeout(() => r(undefined), 80)),
+              ]);
+
+          const [qrVal, hintVal] = await Promise.all([qrTask, hintTask]);
+          capturedQrRef.current = qrVal;
+          capturedProviderHintRef.current = hintVal;
+        } catch {}
 
         if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
         const url = URL.createObjectURL(compressed);
@@ -717,9 +798,9 @@ export default function LiveReceiptScanner({
         if (autoCaptureRef.current && now >= autoCooldownUntilRef.current) {
           if (!autoSharpSinceRef.current) autoSharpSinceRef.current = now;
           const elapsed = now - autoSharpSinceRef.current;
-          setAutoProgress(Math.min(1, elapsed / 1000));
+          setAutoProgress(Math.min(1, elapsed / 650));
           setQualityText("Sharp — capturing automatically...");
-          if (elapsed >= 1000) {
+          if (elapsed >= 650) {
             autoSharpSinceRef.current = 0;
             setAutoProgress(0);
             void handleCapture(true);
@@ -833,11 +914,13 @@ export default function LiveReceiptScanner({
 
     try {
       const compressed = await compressReceiptImage(file, {
-        maxDimension: 1400,
-        maxHeight: 2600,
-        quality: 0.85,
+        maxDimension: 960,
+        maxHeight: 1440,
+        quality: 0.72,
         fileName: file.name,
       });
+      capturedQrRef.current = undefined;
+      capturedProviderHintRef.current = undefined;
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       const url = URL.createObjectURL(compressed);
       previewUrlRef.current = url;
@@ -887,6 +970,8 @@ export default function LiveReceiptScanner({
     }
 
     const fileToUpload = capturedFile;
+    const qrPayloadToSend = capturedQrRef.current;
+    const providerHintToSend = capturedProviderHintRef.current;
     isVerifyingRef.current = true;
     setVerifying(true);
     setVerifyStage("reading");
@@ -894,6 +979,8 @@ export default function LiveReceiptScanner({
 
     stopCamera();
     clearCapturedPhoto();
+    capturedQrRef.current = undefined;
+    capturedProviderHintRef.current = undefined;
     setStep("verifying");
 
     let reachedBank = false;
@@ -901,19 +988,47 @@ export default function LiveReceiptScanner({
       if (!reachedBank && isVerifyingRef.current) {
         setVerifyStage("checking_bank");
       }
-    }, 1800);
+    }, 900);
 
     try {
-      const res = await verifyImageWithProgress(fileToUpload, expectedAmount, provider, (stage) => {
-        if (stage === "checking_bank") {
+      let res: VerificationResult | null = null;
+      if (isFastDirectQrUrl(qrPayloadToSend)) {
+        try {
           reachedBank = true;
           setVerifyStage("checking_bank");
+          const urlRes = await verifyUrl({
+            receiptUrl: qrPayloadToSend!,
+            expectedAmount,
+          });
+          if (urlRes && isDefinitiveVerifyStatus(urlRes.status)) {
+            res = urlRes;
+          }
+        } catch {
+          reachedBank = false;
+          setVerifyStage("reading");
         }
-      });
+      }
+
+      if (!res) {
+        res = await verifyImageWithProgress(
+          fileToUpload,
+          expectedAmount,
+          provider,
+          (stage) => {
+            if (stage === "checking_bank") {
+              reachedBank = true;
+              setVerifyStage("checking_bank");
+            }
+          },
+          qrPayloadToSend,
+          true,
+          providerHintToSend
+        );
+      }
 
       clearTimeout(fallbackTimer);
       setVerifyStage("done");
-      await new Promise((r) => setTimeout(r, 160));
+      await new Promise((r) => setTimeout(r, 50));
 
       if (res.status === "VERIFIED") haptic("success");
       else haptic("error");

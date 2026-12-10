@@ -431,7 +431,8 @@ export async function verifyTelebirrReceiptPayProof(
   expectedAmount?: number,
   onStage?: (stage: "reading" | "checking_bank") => void,
   provider: "TELEBIRR" | "AWASH" | "DASHEN" | "CBE_BIRR" = "TELEBIRR",
-  qrPayload?: string
+  qrPayload?: string,
+  liveCapture?: boolean
 ): Promise<VerificationResult> {
   const token = getToken();
   const formData = new FormData();
@@ -442,6 +443,9 @@ export async function verifyTelebirrReceiptPayProof(
   formData.append("provider", provider);
   if (qrPayload) {
     formData.append("qrPayload", qrPayload);
+  }
+  if (liveCapture) {
+    formData.append("liveCapture", "1");
   }
 
   const useStream = Boolean(onStage);
@@ -529,7 +533,9 @@ export async function verifyImageWithProgress(
   expectedAmount?: number,
   provider?: string,
   onStage?: (stage: "reading" | "checking_bank") => void,
-  qrPayload?: string
+  qrPayload?: string,
+  liveCapture?: boolean,
+  providerHint?: string
 ): Promise<VerificationResult> {
   // If explicitly Telebirr, Awash, Dashen, or CBE Birr, route through PayProof dedicated endpoint
   const upperProvider = provider?.toUpperCase();
@@ -539,7 +545,7 @@ export async function verifyImageWithProgress(
     upperProvider === "DASHEN" ||
     upperProvider === "CBE_BIRR"
   ) {
-    return verifyTelebirrReceiptPayProof(file, expectedAmount, onStage, upperProvider, qrPayload);
+    return verifyTelebirrReceiptPayProof(file, expectedAmount, onStage, upperProvider, qrPayload, liveCapture);
   }
 
   const token = getToken();
@@ -551,8 +557,14 @@ export async function verifyImageWithProgress(
   if (provider) {
     formData.append("provider", provider);
   }
+  if (providerHint) {
+    formData.append("providerHint", providerHint);
+  }
   if (qrPayload) {
     formData.append("qrPayload", qrPayload);
+  }
+  if (liveCapture) {
+    formData.append("liveCapture", "1");
   }
 
   const useStream = Boolean(onStage);
